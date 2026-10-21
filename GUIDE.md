@@ -56,27 +56,7 @@ The waypoint selector lets you choose another point in the route. Route completi
 
 Steam library folders are read from Steam's own configuration. An additional library-path field is not needed.
 
-## Troubleshooting
-
-### Current system or ship information is missing
-
-Load into your ship in Elite Dangerous. The plugin needs journal location and loadout events. If automatic discovery fails, set **Journal folder override** to the directory containing `Journal.*.log` files, then retry discovery.
-
-### Copying does not work
-
-Try pressing the waypoint card with the panel open. Background copying uses the system clipboard; the browser fallback is available while the panel is open. Restart Decky Loader after installing or updating the plugin.
-
-### Spansh reports a certificate error
-
-Check the Steam Deck's date and time and update SteamOS's certificate authorities. TLS certificate and hostname verification remain enabled.
-
-### Unsupported FSD module
-
-The plugin requires known FSD fuel constants. An unknown drive produces an explicit error instead of a guessed route. Supporting a new drive requires verified module data, not just its advertised jump range.
-
-### A route appears outdated
-
-Recalculate after changing ship configuration or cargo. If you jump to a later waypoint in the route, the monitor can advance to that point automatically.
+Found a problem? [Open an issue](https://github.com/Livonsky/decky-neutron/issues).
 
 ## Privacy
 

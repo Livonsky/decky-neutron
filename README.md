@@ -20,7 +20,9 @@ Load into your ship, enter a destination and calculate a route. Enable **Copy ne
 
 Background copying requires the system clipboard provider; the fallback works with the panel open.
 
-[Setup & troubleshooting](GUIDE.md) · [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md)
+[Guide](GUIDE.md) · [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md)
+
+Found a problem? [Open an issue](https://github.com/Livonsky/decky-neutron/issues).
 
 ## Credits
 
