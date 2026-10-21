@@ -1,8 +1,8 @@
 # Decky Neutron
 
-**A Decky Loader plugin for Elite Dangerous.**
+**Neutron route plotting with Spansh for Elite Dangerous, with automatic copying of the next jump destination to your clipboard.**
 
-Automatically copy your next waypoint after each jump — even with the plugin panel closed. Plan neutron routes with Spansh and track your progress as you fly.
+Your next waypoint is copied after each jump, even with the plugin panel closed.
 
 **[Download v0.1.2](https://github.com/Livonsky/decky-neutron/releases/latest)**
 
@@ -10,9 +10,14 @@ Automatically copy your next waypoint after each jump — even with the plugin p
 
 Requires SteamOS, Decky Loader and Elite Dangerous.
 
-1. Download `NeutronNavigator-v0.1.2.zip` from [Releases](https://github.com/Livonsky/decky-neutron/releases/latest).
-2. Use Decky Loader’s ZIP installation option and select the downloaded archive. No extraction is needed.
-3. Open **Neutron Navigator** in the plugin list and launch Elite Dangerous.
+1. In Desktop Mode, download `NeutronNavigator-v0.1.2.zip` from [Releases](https://github.com/Livonsky/decky-neutron/releases/latest) to your Steam Deck. Leave it as a ZIP.
+2. Return to Gaming Mode, press the **…** button and open **Decky** (the plug icon).
+3. Open Decky’s **Settings** (gear icon). Under **General**, enable **Developer mode**.
+4. Open the **Developer** tab. Under **Install Plugin from ZIP File**, select **Browse**.
+5. Accept Decky’s third-party plugin prompt, then select the ZIP in your **Downloads** folder and complete the installation.
+6. Open **Neutron Navigator** from the plugin list, launch Elite Dangerous and load into your ship.
+
+Download the named plugin ZIP from the release assets, not GitHub’s **Source code** archives.
 
 ## Fly
 
