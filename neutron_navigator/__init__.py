@@ -1,1 +1,1 @@
-"""Neutron Navigator backend package."""
+"""Decky Neutron backend package."""

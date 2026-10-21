@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.3 — 2026-10-21
+
+- Rename the plugin and its interface to Decky Neutron.
+- Keep the internal installation directory to preserve settings and saved routes.
+- Include the updated installation guide in the release archive.
+
 ## 0.1.2 — 2026-10-21
 
 - Restore the compact interface used before the 0.1.1 redesign.

@@ -73,7 +73,7 @@ function Content() {
     : <span style={{ minWidth: 0, fontSize: 12, fontWeight: 500, textAlign: 'right', overflowWrap: 'anywhere' }}>{state?.current_system?.name ?? 'Waiting for location…'}</span>;
 
   return <PanelSection>
-    <PanelSectionRow><div style={{ fontSize: 12, fontWeight: 600, letterSpacing: '0.04em', opacity: 0.9 }}>NEUTRON NAVIGATOR</div></PanelSectionRow>
+    <PanelSectionRow><div style={{ fontSize: 12, fontWeight: 600, letterSpacing: '0.04em', opacity: 0.9 }}>DECKY NEUTRON</div></PanelSectionRow>
     {!state ? <PanelSectionRow><div>Connecting to journal monitor…</div></PanelSectionRow> : <>
       {route ? <PanelSectionRow><div style={{ ...card, padding: '8px 10px', marginBottom: 5 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, fontSize: 11, marginBottom: 6 }}>
@@ -139,8 +139,8 @@ function Content() {
 }
 
 export default definePlugin(() => ({
-  name: 'Neutron Navigator',
-  titleView: <div className={staticClasses.Title}>Neutron Navigator</div>,
+  name: 'Decky Neutron',
+  titleView: <div className={staticClasses.Title}>Decky Neutron</div>,
   content: <Content />,
   icon: <FaSpaceShuttle />,
 }));

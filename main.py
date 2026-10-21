@@ -1,4 +1,4 @@
-"""Decky Loader entry point for Neutron Navigator."""
+"""Decky Loader entry point for Decky Neutron."""
 from __future__ import annotations
 
 import asyncio

@@ -4,20 +4,22 @@
 
 Your next waypoint is copied after each jump, even with the plugin panel closed.
 
-**[Download v0.1.2](https://github.com/Livonsky/decky-neutron/releases/latest)**
+**[Download v0.1.3](https://github.com/Livonsky/decky-neutron/releases/latest)**
 
 ## Install
 
 Requires SteamOS, Decky Loader and Elite Dangerous.
 
-1. In Desktop Mode, download `NeutronNavigator-v0.1.2.zip` from [Releases](https://github.com/Livonsky/decky-neutron/releases/latest) to your Steam Deck. Leave it as a ZIP.
+1. In Desktop Mode, download `DeckyNeutron-v0.1.3.zip` from [Releases](https://github.com/Livonsky/decky-neutron/releases/latest) to your Steam Deck. Leave it as a ZIP.
 2. Return to Gaming Mode, press the **…** button and open **Decky** (the plug icon).
 3. Open Decky’s **Settings** (gear icon). Under **General**, enable **Developer mode**.
 4. Open the **Developer** tab. Under **Install Plugin from ZIP File**, select **Browse**.
 5. Accept Decky’s third-party plugin prompt, then select the ZIP in your **Downloads** folder and complete the installation.
-6. Open **Neutron Navigator** from the plugin list, launch Elite Dangerous and load into your ship.
+6. Open **Decky Neutron** from the plugin list, launch Elite Dangerous and load into your ship.
 
 Download the named plugin ZIP from the release assets, not GitHub’s **Source code** archives.
+
+Updating from Neutron Navigator? Install this ZIP, then restart Decky Loader or your Steam Deck. Your settings and saved route stay in the same internal folder.
 
 ## Fly
 

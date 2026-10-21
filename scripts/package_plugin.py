@@ -6,15 +6,16 @@ import zipfile
 
 root = Path(__file__).resolve().parents[1]
 out = root / "build"
+# Keep the directory stable: Decky keys settings and route data by this name.
 stage = out / "NeutronNavigator"
 if stage.exists(): shutil.rmtree(stage)
 stage.mkdir(parents=True)
-for name in ("main.py", "plugin.json", "package.json", "README.md", "CHANGELOG.md", "CONTRIBUTING.md", "LICENSE", "THIRD_PARTY_NOTICES.md", "FSD_DATA_SOURCES.md", "neutron_navigator", "dist", "bin", "vendor"):
+for name in ("main.py", "plugin.json", "package.json", "README.md", "GUIDE.md", "CHANGELOG.md", "CONTRIBUTING.md", "LICENSE", "THIRD_PARTY_NOTICES.md", "FSD_DATA_SOURCES.md", "neutron_navigator", "dist", "bin", "vendor"):
     src = root / name
     if src.is_dir(): shutil.copytree(src, stage / name, ignore=shutil.ignore_patterns("__pycache__", "*.pyc", "*.map"))
     elif src.exists(): shutil.copy2(src, stage / name)
 version = json.loads((root / "package.json").read_text())["version"]
-archive = out / f"NeutronNavigator-v{version}.zip"
+archive = out / f"DeckyNeutron-v{version}.zip"
 archive.parent.mkdir(parents=True, exist_ok=True)
 with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as zf:
     for path in stage.rglob("*"):

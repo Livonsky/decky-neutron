@@ -1,11 +1,14 @@
 {
-  "name": "Neutron Navigator",
-  "author": "Neutron Navigator contributors",
+  "name": "Decky Neutron",
+  "author": "Livonsky",
   "flags": [],
   "api_version": 1,
   "publish": {
-    "tags": ["navigation", "elite-dangerous"],
-    "description": "Plan and track Elite Dangerous neutron routes from Gaming Mode.",
+    "tags": [
+      "navigation",
+      "elite-dangerous"
+    ],
+    "description": "Neutron route plotting with Spansh and automatic next-waypoint clipboard copying.",
     "image": "https://raw.githubusercontent.com/SteamDeckHomebrew/decky-plugin-template/main/assets/plugin.png"
   }
 }
