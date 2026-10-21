@@ -23,17 +23,10 @@ The bundled clipboard helper targets Linux x86-64. Other distributions and hardw
 
 ## Installation
 
-Download `NeutronNavigator-v0.1.2.zip` from this repository's **Releases** page. GitHub's automatically generated **Source code** archives are for developers; they do not contain a built plugin.
-
-For a manual installation:
-
-1. Extract the release archive. It contains a directory named `NeutronNavigator`.
-2. Place that directory inside `~/homebrew/plugins/` on the Steam Deck. Depending on your Decky installation, copying into this directory may require administrator access.
-3. Confirm that `~/homebrew/plugins/NeutronNavigator/plugin.json` exists. Avoid a second nested `NeutronNavigator` directory.
-4. Restart Decky Loader and select **Neutron Navigator** from its plugin list.
-5. Launch Elite Dangerous and load into your ship so the plugin can read your location and loadout.
-
-When updating, keep any backup **outside** `~/homebrew/plugins/`. Decky scans plugin directories and can load a backup as a duplicate plugin. A suitable backup location is `~/homebrew/plugin-backups/`.
+1. Download `NeutronNavigator-v0.1.2.zip` from [Releases](https://github.com/Livonsky/decky-neutron/releases/latest). Choose the plugin ZIP, not GitHub’s **Source code** archives.
+2. Use Decky Loader’s ZIP installation option and select the downloaded archive. Install it directly without extracting it.
+3. Select **Neutron Navigator** from Decky Loader’s plugin list.
+4. Launch Elite Dangerous and load into your ship so the plugin can read your location and loadout.
 
 ## Using the plugin
 

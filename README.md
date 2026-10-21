@@ -10,11 +10,9 @@ Automatically copy your next waypoint after each jump — even with the plugin p
 
 Requires SteamOS, Decky Loader and Elite Dangerous.
 
-1. Download `NeutronNavigator-v0.1.2.zip` from Releases and extract it.
-2. Copy the `NeutronNavigator` folder into `~/homebrew/plugins/` on your Steam Deck.
-3. Restart Decky Loader. The installed plugin is currently listed as **Neutron Navigator**.
-
-Keep update backups outside the `plugins` folder to avoid duplicate plugins.
+1. Download `NeutronNavigator-v0.1.2.zip` from [Releases](https://github.com/Livonsky/decky-neutron/releases/latest).
+2. Use Decky Loader’s ZIP installation option and select the downloaded archive. No extraction is needed.
+3. Open **Neutron Navigator** in the plugin list and launch Elite Dangerous.
 
 ## Fly
 
