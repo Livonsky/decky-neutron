@@ -1,0 +1,413 @@
+{
+  "fsd": {
+    "int_hyperdrive_size2_class1": {
+      "optimal_mass": 48,
+      "max_fuel": 0.6,
+      "fuel_multiplier": 0.011,
+      "fuel_power": 2
+    },
+    "int_hyperdrive_size2_class2": {
+      "optimal_mass": 54,
+      "max_fuel": 0.6,
+      "fuel_multiplier": 0.01,
+      "fuel_power": 2
+    },
+    "int_hyperdrive_size2_class3": {
+      "optimal_mass": 60,
+      "max_fuel": 0.6,
+      "fuel_multiplier": 0.008,
+      "fuel_power": 2
+    },
+    "int_hyperdrive_size2_class4": {
+      "optimal_mass": 75,
+      "max_fuel": 0.8,
+      "fuel_multiplier": 0.01,
+      "fuel_power": 2
+    },
+    "int_hyperdrive_size2_class5": {
+      "optimal_mass": 90,
+      "max_fuel": 0.9,
+      "fuel_multiplier": 0.012,
+      "fuel_power": 2
+    },
+    "int_hyperdrive_size3_class1": {
+      "optimal_mass": 80,
+      "max_fuel": 1.2,
+      "fuel_multiplier": 0.011,
+      "fuel_power": 2.15
+    },
+    "int_hyperdrive_size3_class2": {
+      "optimal_mass": 90,
+      "max_fuel": 1.2,
+      "fuel_multiplier": 0.01,
+      "fuel_power": 2.15
+    },
+    "int_hyperdrive_size3_class3": {
+      "optimal_mass": 100,
+      "max_fuel": 1.2,
+      "fuel_multiplier": 0.008,
+      "fuel_power": 2.15
+    },
+    "int_hyperdrive_size3_class4": {
+      "optimal_mass": 125,
+      "max_fuel": 1.5,
+      "fuel_multiplier": 0.01,
+      "fuel_power": 2.15
+    },
+    "int_hyperdrive_size3_class5": {
+      "optimal_mass": 150,
+      "max_fuel": 1.8,
+      "fuel_multiplier": 0.012,
+      "fuel_power": 2.15
+    },
+    "int_hyperdrive_size4_class1": {
+      "optimal_mass": 280,
+      "max_fuel": 2,
+      "fuel_multiplier": 0.011,
+      "fuel_power": 2.3
+    },
+    "int_hyperdrive_size4_class2": {
+      "optimal_mass": 315,
+      "max_fuel": 2,
+      "fuel_multiplier": 0.01,
+      "fuel_power": 2.3
+    },
+    "int_hyperdrive_size4_class3": {
+      "optimal_mass": 350,
+      "max_fuel": 2,
+      "fuel_multiplier": 0.008,
+      "fuel_power": 2.3
+    },
+    "int_hyperdrive_size4_class4": {
+      "optimal_mass": 438,
+      "max_fuel": 2.5,
+      "fuel_multiplier": 0.01,
+      "fuel_power": 2.3
+    },
+    "int_hyperdrive_size4_class5": {
+      "optimal_mass": 525,
+      "max_fuel": 3,
+      "fuel_multiplier": 0.012,
+      "fuel_power": 2.3
+    },
+    "int_hyperdrive_size5_class1": {
+      "optimal_mass": 560,
+      "max_fuel": 3.3,
+      "fuel_multiplier": 0.011,
+      "fuel_power": 2.45
+    },
+    "int_hyperdrive_size5_class2": {
+      "optimal_mass": 630,
+      "max_fuel": 3.3,
+      "fuel_multiplier": 0.01,
+      "fuel_power": 2.45
+    },
+    "int_hyperdrive_size5_class3": {
+      "optimal_mass": 700,
+      "max_fuel": 3.3,
+      "fuel_multiplier": 0.008,
+      "fuel_power": 2.45
+    },
+    "int_hyperdrive_size5_class4": {
+      "optimal_mass": 875,
+      "max_fuel": 4.1,
+      "fuel_multiplier": 0.01,
+      "fuel_power": 2.45
+    },
+    "int_hyperdrive_size5_class5": {
+      "optimal_mass": 1050,
+      "max_fuel": 5,
+      "fuel_multiplier": 0.012,
+      "fuel_power": 2.45
+    },
+    "int_hyperdrive_size6_class1": {
+      "optimal_mass": 960,
+      "max_fuel": 5.3,
+      "fuel_multiplier": 0.011,
+      "fuel_power": 2.6
+    },
+    "int_hyperdrive_size6_class2": {
+      "optimal_mass": 1080,
+      "max_fuel": 5.3,
+      "fuel_multiplier": 0.01,
+      "fuel_power": 2.6
+    },
+    "int_hyperdrive_size6_class3": {
+      "optimal_mass": 1200,
+      "max_fuel": 5.3,
+      "fuel_multiplier": 0.008,
+      "fuel_power": 2.6
+    },
+    "int_hyperdrive_size6_class4": {
+      "optimal_mass": 1500,
+      "max_fuel": 6.6,
+      "fuel_multiplier": 0.01,
+      "fuel_power": 2.6
+    },
+    "int_hyperdrive_size6_class5": {
+      "optimal_mass": 1800,
+      "max_fuel": 8,
+      "fuel_multiplier": 0.012,
+      "fuel_power": 2.6
+    },
+    "int_hyperdrive_size7_class1": {
+      "optimal_mass": 1440,
+      "max_fuel": 8.5,
+      "fuel_multiplier": 0.011,
+      "fuel_power": 2.75
+    },
+    "int_hyperdrive_size7_class2": {
+      "optimal_mass": 1620,
+      "max_fuel": 8.5,
+      "fuel_multiplier": 0.01,
+      "fuel_power": 2.75
+    },
+    "int_hyperdrive_size7_class3": {
+      "optimal_mass": 1800,
+      "max_fuel": 8.5,
+      "fuel_multiplier": 0.008,
+      "fuel_power": 2.75
+    },
+    "int_hyperdrive_size7_class4": {
+      "optimal_mass": 2250,
+      "max_fuel": 10.6,
+      "fuel_multiplier": 0.01,
+      "fuel_power": 2.75
+    },
+    "int_hyperdrive_size7_class5": {
+      "optimal_mass": 2700,
+      "max_fuel": 12.8,
+      "fuel_multiplier": 0.012,
+      "fuel_power": 2.75
+    },
+    "int_hyperdrive_size2_class1_free": {
+      "optimal_mass": 48,
+      "max_fuel": 0.6,
+      "fuel_multiplier": 0.011,
+      "fuel_power": 2
+    },
+    "int_hyperdrive_overcharge_size5_class3": {
+      "optimal_mass": 1050,
+      "max_fuel": 5,
+      "fuel_multiplier": 0.012,
+      "fuel_power": 2.45
+    },
+    "int_hyperdrive_overcharge_size7_class3": {
+      "optimal_mass": 2700,
+      "max_fuel": 12.8,
+      "fuel_multiplier": 0.012,
+      "fuel_power": 2.75
+    },
+    "int_hyperdrive_overcharge_size6_class3": {
+      "optimal_mass": 1800,
+      "max_fuel": 8,
+      "fuel_multiplier": 0.012,
+      "fuel_power": 2.6
+    },
+    "int_hyperdrive_overcharge_size4_class3": {
+      "optimal_mass": 525,
+      "max_fuel": 3,
+      "fuel_multiplier": 0.012,
+      "fuel_power": 2.3
+    },
+    "int_hyperdrive_overcharge_size3_class3": {
+      "optimal_mass": 150,
+      "max_fuel": 1.8,
+      "fuel_multiplier": 0.012,
+      "fuel_power": 2.15
+    },
+    "int_hyperdrive_overcharge_size2_class3": {
+      "optimal_mass": 90,
+      "max_fuel": 0.9,
+      "fuel_multiplier": 0.012,
+      "fuel_power": 2
+    },
+    "int_hyperdrive_overcharge_size2_class1": {
+      "optimal_mass": 60,
+      "max_fuel": 0.6,
+      "fuel_multiplier": 0.008,
+      "fuel_power": 2
+    },
+    "int_hyperdrive_overcharge_size2_class2": {
+      "optimal_mass": 90,
+      "max_fuel": 0.9,
+      "fuel_multiplier": 0.012,
+      "fuel_power": 2
+    },
+    "int_hyperdrive_overcharge_size2_class4": {
+      "optimal_mass": 90,
+      "max_fuel": 0.9,
+      "fuel_multiplier": 0.012,
+      "fuel_power": 2
+    },
+    "int_hyperdrive_overcharge_size2_class5": {
+      "optimal_mass": 100,
+      "max_fuel": 1,
+      "fuel_multiplier": 0.013,
+      "fuel_power": 2
+    },
+    "int_hyperdrive_overcharge_size3_class1": {
+      "optimal_mass": 100,
+      "max_fuel": 1.2,
+      "fuel_multiplier": 0.008,
+      "fuel_power": 2.15
+    },
+    "int_hyperdrive_overcharge_size3_class2": {
+      "optimal_mass": 150,
+      "max_fuel": 1.8,
+      "fuel_multiplier": 0.012,
+      "fuel_power": 2.15
+    },
+    "int_hyperdrive_overcharge_size3_class4": {
+      "optimal_mass": 150,
+      "max_fuel": 1.8,
+      "fuel_multiplier": 0.012,
+      "fuel_power": 2.15
+    },
+    "int_hyperdrive_overcharge_size3_class5": {
+      "optimal_mass": 167,
+      "max_fuel": 1.9,
+      "fuel_multiplier": 0.013,
+      "fuel_power": 2.15
+    },
+    "int_hyperdrive_overcharge_size4_class1": {
+      "optimal_mass": 350,
+      "max_fuel": 2,
+      "fuel_multiplier": 0.008,
+      "fuel_power": 2.3
+    },
+    "int_hyperdrive_overcharge_size4_class2": {
+      "optimal_mass": 525,
+      "max_fuel": 3,
+      "fuel_multiplier": 0.012,
+      "fuel_power": 2.3
+    },
+    "int_hyperdrive_overcharge_size4_class4": {
+      "optimal_mass": 525,
+      "max_fuel": 3,
+      "fuel_multiplier": 0.012,
+      "fuel_power": 2.3
+    },
+    "int_hyperdrive_overcharge_size4_class5": {
+      "optimal_mass": 585,
+      "max_fuel": 3.2,
+      "fuel_multiplier": 0.013,
+      "fuel_power": 2.3
+    },
+    "int_hyperdrive_overcharge_size5_class1": {
+      "optimal_mass": 700,
+      "max_fuel": 3.3,
+      "fuel_multiplier": 0.008,
+      "fuel_power": 2.45
+    },
+    "int_hyperdrive_overcharge_size5_class2": {
+      "optimal_mass": 1050,
+      "max_fuel": 5,
+      "fuel_multiplier": 0.012,
+      "fuel_power": 2.45
+    },
+    "int_hyperdrive_overcharge_size5_class4": {
+      "optimal_mass": 1050,
+      "max_fuel": 5,
+      "fuel_multiplier": 0.012,
+      "fuel_power": 2.45
+    },
+    "int_hyperdrive_overcharge_size5_class5": {
+      "optimal_mass": 1175,
+      "max_fuel": 5.2,
+      "fuel_multiplier": 0.013,
+      "fuel_power": 2.45
+    },
+    "int_hyperdrive_overcharge_size6_class1": {
+      "optimal_mass": 1200,
+      "max_fuel": 5.3,
+      "fuel_multiplier": 0.008,
+      "fuel_power": 2.6
+    },
+    "int_hyperdrive_overcharge_size6_class2": {
+      "optimal_mass": 1800,
+      "max_fuel": 8,
+      "fuel_multiplier": 0.012,
+      "fuel_power": 2.6
+    },
+    "int_hyperdrive_overcharge_size6_class4": {
+      "optimal_mass": 1800,
+      "max_fuel": 8,
+      "fuel_multiplier": 0.012,
+      "fuel_power": 2.6
+    },
+    "int_hyperdrive_overcharge_size6_class5": {
+      "optimal_mass": 2000,
+      "max_fuel": 8.3,
+      "fuel_multiplier": 0.013,
+      "fuel_power": 2.6
+    },
+    "int_hyperdrive_overcharge_size7_class1": {
+      "optimal_mass": 1800,
+      "max_fuel": 8.5,
+      "fuel_multiplier": 0.008,
+      "fuel_power": 2.75
+    },
+    "int_hyperdrive_overcharge_size7_class2": {
+      "optimal_mass": 2700,
+      "max_fuel": 12.8,
+      "fuel_multiplier": 0.012,
+      "fuel_power": 2.75
+    },
+    "int_hyperdrive_overcharge_size7_class4": {
+      "optimal_mass": 2700,
+      "max_fuel": 12.8,
+      "fuel_multiplier": 0.012,
+      "fuel_power": 2.75
+    },
+    "int_hyperdrive_overcharge_size7_class5": {
+      "optimal_mass": 3000,
+      "max_fuel": 13.1,
+      "fuel_multiplier": 0.013,
+      "fuel_power": 2.75
+    },
+    "int_hyperdrive_overcharge_size8_class1": {
+      "optimal_mass": 2800,
+      "max_fuel": 13.6,
+      "fuel_multiplier": 0.008,
+      "fuel_power": 2.9
+    },
+    "int_hyperdrive_overcharge_size8_class2": {
+      "optimal_mass": 4200,
+      "max_fuel": 20.4,
+      "fuel_multiplier": 0.012,
+      "fuel_power": 2.9
+    },
+    "int_hyperdrive_overcharge_size8_class3": {
+      "optimal_mass": 4200,
+      "max_fuel": 20.4,
+      "fuel_multiplier": 0.012,
+      "fuel_power": 2.9
+    },
+    "int_hyperdrive_overcharge_size8_class4": {
+      "optimal_mass": 4200,
+      "max_fuel": 20.4,
+      "fuel_multiplier": 0.012,
+      "fuel_power": 2.9
+    },
+    "int_hyperdrive_overcharge_size8_class5": {
+      "optimal_mass": 4670,
+      "max_fuel": 20.7,
+      "fuel_multiplier": 0.013,
+      "fuel_power": 2.9
+    },
+    "int_hyperdrive_overcharge_size8_class5_overchargebooster_mkii": {
+      "optimal_mass": 4670,
+      "max_fuel": 6.8,
+      "fuel_multiplier": 0.011,
+      "fuel_power": 2.5025
+    }
+  },
+  "guardian_boosters": {
+    "int_guardianfsdbooster_size1": 4,
+    "int_guardianfsdbooster_size2": 6,
+    "int_guardianfsdbooster_size3": 7.75,
+    "int_guardianfsdbooster_size4": 9.25,
+    "int_guardianfsdbooster_size5": 10.5
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "name": "Neutron Navigator",
+  "author": "Neutron Navigator contributors",
+  "flags": [],
+  "api_version": 1,
+  "publish": {
+    "tags": ["navigation", "elite-dangerous"],
+    "description": "Plan and track Elite Dangerous neutron routes from Gaming Mode.",
+    "image": "https://raw.githubusercontent.com/SteamDeckHomebrew/decky-plugin-template/main/assets/plugin.png"
+  }
+}

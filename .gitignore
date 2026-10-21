@@ -1,0 +1,32 @@
+node_modules/
+dist/
+build/
+__pycache__/
+*.py[cod]
+.DS_Store
+
+# Personal game data and local runtime files
+ship.slef.json
+Journal.*.log
+*.log
+navigation.json
+settings.json
+.local/
+backups/
+
+# Credentials and machine-specific configuration
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+.ssh/
+
+# Local development tools
+.venv/
+venv/
+.pytest_cache/
+.coverage
+coverage/
+.idea/
+.vscode/

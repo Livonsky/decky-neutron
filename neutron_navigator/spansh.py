@@ -1,0 +1,188 @@
+from __future__ import annotations
+
+import asyncio
+import json
+import os
+import ssl
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+import random
+from typing import Any, Callable
+
+API = "https://spansh.co.uk/api"
+PARAMS = ("source", "destination", "base_mass", "cargo", "tank_size", "internal_tank_size",
+          "fuel_power", "fuel_multiplier", "max_fuel_per_jump", "optimal_mass", "range_boost",
+          "supercharge_multiplier", "injection_multiplier", "use_supercharge", "is_supercharged",
+          "use_injections", "exclude_secondary", "refuel_every_scoopable", "reserve_size", "algorithm", "max_time")
+
+
+class SpanshError(RuntimeError):
+    pass
+
+
+class SpanshClient:
+    def __init__(self, http_timeout: float = 15, poll_interval: float = 2.5, max_wait: float = 900,
+                 request: Callable | None = None):
+        self.http_timeout, self.poll_interval, self.max_wait = http_timeout, poll_interval, max_wait
+        self._request = request or self._http
+        self._task: asyncio.Task | None = None
+
+    @staticmethod
+    def waypoint_list(jumps: list[dict], origin: str) -> list[dict]:
+        """Spansh includes the source as the first system on multi-jump routes."""
+        result = []
+        previous = None
+        for index, jump in enumerate(jumps):
+            if index == 0 and str(jump.get("name", "")).casefold().strip() == origin.casefold().strip():
+                previous = jump
+                continue
+            result.append({**jump, "boosted": bool(previous["has_neutron"]) if previous and "has_neutron" in previous else None})
+            previous = jump
+        return result
+
+    @staticmethod
+    def _http(method: str, url: str, data: bytes | None, timeout: float) -> tuple[int, bytes]:
+        req = urllib.request.Request(url, data=data, method=method, headers={"User-Agent": "NeutronNavigator/0.1"})
+        try:
+            with urllib.request.urlopen(req, timeout=timeout, context=SpanshClient._ssl_context()) as response:
+                return response.status, response.read()
+        except urllib.error.HTTPError as e:
+            return e.code, e.read()
+
+    @staticmethod
+    def _ssl_context() -> ssl.SSLContext:
+        """Use verified TLS, recovering when embedded Python has no default CA bundle."""
+        try:
+            context = ssl.create_default_context()
+            if context.cert_store_stats().get("x509_ca", 0) > 0:
+                return context
+        except (OSError, ssl.SSLError):
+            pass
+
+        paths = ssl.get_default_verify_paths()
+        candidates = [
+            os.environ.get("SSL_CERT_FILE"),
+            paths.cafile,
+            "/etc/ssl/certs/ca-certificates.crt",  # SteamOS / Debian
+            "/etc/ssl/cert.pem",                  # OpenSSL / macOS style
+            "/etc/pki/tls/certs/ca-bundle.crt",   # Fedora / RHEL
+            "/etc/pki/ca-trust/extracted/pem/tls-ca-bundle.pem",
+        ]
+        tried: set[str] = set()
+        for cafile in candidates:
+            if not cafile or cafile in tried:
+                continue
+            tried.add(cafile)
+            if not os.path.isfile(cafile):
+                continue
+            try:
+                context = ssl.create_default_context(cafile=cafile)
+                if context.cert_store_stats().get("x509_ca", 0) > 0:
+                    return context
+            except (OSError, ssl.SSLError):
+                continue
+        raise SpanshError(
+            "Decky's Python could not find a trusted CA certificate bundle. "
+            "Update/reinstall SteamOS certificate authorities and check the Deck's date and time."
+        )
+
+    @staticmethod
+    def _network_error(error: BaseException) -> str:
+        reason = error.reason if isinstance(error, urllib.error.URLError) else error
+        if isinstance(reason, ssl.SSLCertVerificationError):
+            return (
+                "Spansh TLS certificate verification failed. Check the Steam Deck's date and time "
+                "and update SteamOS trusted certificates. Certificate verification remains enabled. "
+                f"Details: {reason}"
+            )
+        return f"Could not reach Spansh: {reason}"
+
+    async def _json(self, method: str, url: str, data: bytes | None = None) -> tuple[int, dict]:
+        for attempt in range(3):
+            try:
+                status, body = await asyncio.wait_for(asyncio.to_thread(self._request, method, url, data, self.http_timeout), self.http_timeout + 1)
+            except urllib.error.URLError as e:
+                if attempt == 2: raise SpanshError(self._network_error(e)) from e
+                await asyncio.sleep((2 ** attempt) + random.random() * 0.25)
+                continue
+            except (OSError, ssl.SSLError, asyncio.TimeoutError) as e:
+                if attempt == 2: raise SpanshError(self._network_error(e)) from e
+                await asyncio.sleep((2 ** attempt) + random.random() * 0.25)
+                continue
+            if status == 429 or status >= 500:
+                if attempt == 2: raise SpanshError(f"Spansh is temporarily unavailable (HTTP {status}).")
+                await asyncio.sleep((2 ** attempt) + random.random() * 0.25)
+                continue
+            try:
+                payload = json.loads(body)
+            except (ValueError, TypeError):
+                raise SpanshError(f"Spansh returned invalid JSON (HTTP {status}).")
+            if not isinstance(payload, dict): raise SpanshError("Spansh returned an unexpected response.")
+            return status, payload
+        raise SpanshError("Spansh request failed after retries.")
+
+    @staticmethod
+    def form_data(origin: str, destination: str, ship: dict[str, Any], neutron: bool) -> bytes:
+        if not origin.strip() or not destination.strip():
+            raise SpanshError("Enter an origin and destination.")
+        required = ("base_mass", "tank_size", "internal_tank_size", "fuel_power", "fuel_multiplier", "max_fuel_per_jump", "optimal_mass")
+        missing = [key for key in required if ship.get(key) is None]
+        if missing:
+            raise SpanshError("Ship data is incomplete: " + ", ".join(missing))
+        values = {
+            "source": origin.strip(), "destination": destination.strip(), "base_mass": ship["base_mass"],
+            "cargo": ship.get("cargo", 0), "tank_size": ship["tank_size"], "internal_tank_size": ship["internal_tank_size"],
+            "fuel_power": ship["fuel_power"], "fuel_multiplier": ship["fuel_multiplier"],
+            "max_fuel_per_jump": ship["max_fuel_per_jump"], "optimal_mass": ship["optimal_mass"],
+            "range_boost": ship.get("range_boost", 0), "supercharge_multiplier": ship.get("neutron_multiplier", 4) if neutron else 1,
+            "injection_multiplier": 1.0, "use_supercharge": "true" if neutron else "false", "is_supercharged": "false",
+            "use_injections": "false", "exclude_secondary": "false", "refuel_every_scoopable": "true",
+            "reserve_size": ship["internal_tank_size"], "algorithm": "default", "max_time": 60,
+        }
+        return urllib.parse.urlencode(values).encode()
+
+    async def calculate(self, origin: str, destination: str, ship: dict, neutron: bool, on_state: Callable[[str], None] | None = None, on_job: Callable[[str], None] | None = None) -> dict:
+        if self._task and not self._task.done():
+            raise SpanshError("A route calculation is already in progress.")
+        async def run():
+            if on_state: on_state("submitting")
+            status, payload = await self._json("POST", f"{API}/generic/route", self.form_data(origin, destination, ship, neutron))
+            if status != 202 or not isinstance(payload.get("job"), str):
+                raise SpanshError(str(payload.get("error") or f"Spansh rejected the route (HTTP {status})."))
+            job = payload["job"]
+            if on_job: on_job(job)
+            if on_state: on_state("queued")
+            deadline = time.monotonic() + self.max_wait
+            while time.monotonic() < deadline:
+                await asyncio.sleep(self.poll_interval)
+                status, result = await self._json("GET", f"{API}/results/{urllib.parse.quote(job, safe='')}")
+                if status >= 400:
+                    raise SpanshError(str(result.get("error") or result.get("message") or f"Spansh job request failed (HTTP {status})."))
+                state = str(result.get("state", "")).lower()
+                api_status = str(result.get("status", "")).lower()
+                if state == "completed" and api_status == "ok":
+                    route = result.get("result")
+                    jumps = route.get("jumps") if isinstance(route, dict) else None
+                    if not isinstance(jumps, list) or not jumps:
+                        raise SpanshError("Spansh completed the job without a route.")
+                    return {"job": job, "jumps": jumps, "source": origin, "destination": destination, "ship_signature": ship["signature"], "created_at": time.time()}
+                if api_status in ("error", "failed") or state in ("failed", "error"):
+                    raise SpanshError(str(result.get("message") or "Spansh route calculation failed."))
+                if state not in ("queued", "started", "running", "processing", ""):
+                    raise SpanshError(f"Unexpected Spansh job state: {state}")
+                if on_state: on_state("calculating")
+            raise SpanshError("Spansh calculation timed out. Try again.")
+        self._task = asyncio.create_task(run())
+        try:
+            return await self._task
+        finally:
+            self._task = None
+
+    async def cancel(self) -> None:
+        if self._task and not self._task.done():
+            self._task.cancel()
+            try: await self._task
+            except asyncio.CancelledError: pass
+            self._task = None

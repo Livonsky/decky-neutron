@@ -1,0 +1,354 @@
+from __future__ import annotations
+
+import asyncio
+import os
+import logging
+import time
+from typing import Any
+
+from .clipboard import ClipboardService
+from .journal import Cursor, JournalMonitor, discover_journal_dirs, journal_files, read_historical
+from .settings import StateStore
+from .ship import ShipDataError, parse_ship
+from .spansh import SpanshClient, SpanshError
+
+
+def _norm(name: str) -> str:
+    return " ".join(name.casefold().split())
+
+
+class Navigator:
+    def __init__(self, decky_api: Any):
+        self.decky = decky_api
+        self.store = StateStore(decky_api.DECKY_PLUGIN_SETTINGS_DIR, decky_api.DECKY_PLUGIN_RUNTIME_DIR)
+        self.client = SpanshClient()
+        self.clipboard = ClipboardService(user_home=getattr(decky_api, "DECKY_USER_HOME", None))
+        self._copy_lock = asyncio.Lock()
+        self._calculating = False
+        self.monitor: JournalMonitor | None = None
+        self.monitor_task: asyncio.Task | None = None
+        self.current_system: dict | None = None
+        self.loadout: dict | None = None
+        self.cargo_tonnes = 0.0
+        self.journal_dir = ""
+        self.discovery_error = ""
+        self.route_status = "idle"
+        self.error = ""
+        self.clipboard_message = ""
+        self.clipboard_request_id = 0
+        self.clipboard_request: dict | None = None
+        self.route_stale = False
+        self.deviation = False
+        self.processed_jump_ids: set[str] = set()
+
+    async def start(self) -> None:
+        self.store.load()
+        if self.store.state.get("job"):
+            self.error = "A previous route calculation was interrupted by a plugin restart. Retry to recalculate."
+            self.route_status = "failed"
+            self.store.state["job"] = None
+            self.store.save()
+        await self._discover()
+
+    async def stop(self) -> None:
+        if self.monitor:
+            self.monitor.stop()
+        if self.monitor_task:
+            self.monitor_task.cancel()
+            try: await self.monitor_task
+            except asyncio.CancelledError: pass
+        await self.client.cancel()
+        await self.clipboard.close()
+        self.store.save()
+
+    async def _discover(self) -> None:
+        home = getattr(self.decky, "DECKY_USER_HOME", os.path.expanduser("~"))
+        dirs = await asyncio.to_thread(discover_journal_dirs, home=home, override=self.store.settings.get("journal_path", ""))
+        if not dirs:
+            self.journal_dir = ""
+            self.discovery_error = "Journal directory not found. Set a journal directory in Settings."
+            if self.monitor: self.monitor.stop()
+            return
+        def latest_log_mtime(path: str) -> float:
+            from .journal import journal_files
+            files = journal_files(path)
+            return max((os.path.getmtime(f) for f in files), default=os.path.getmtime(path))
+        self.journal_dir = max(dirs, key=latest_log_mtime)
+        self.discovery_error = ""
+        # Capture journal tails before loading history. Capturing them afterwards can
+        # skip a jump appended while history is being read.
+        cursors: dict[str, Cursor] = {}
+        for path in journal_files(self.journal_dir):
+            try:
+                size = os.path.getsize(path)
+                with open(path, "rb") as f:
+                    f.seek(max(0, size - 65536))
+                    tail = f.read(max(0, size - max(0, size - 65536)))
+                trailing = tail.rsplit(b"\n", 1)[-1] if tail and not tail.endswith(b"\n") else b""
+                cursors[path] = Cursor(path, size, trailing)
+            except OSError:
+                continue
+        history = await asyncio.to_thread(read_historical, self.journal_dir)
+        for event in history:
+            self._handle_event(event, historical=True)
+        # The persisted waypoint index may lag behind the player's actual location
+        # when Decky was stopped while Elite was running. Historical events must not
+        # replay the whole route, so reconcile only once against the latest location.
+        self._advance_if_current_waypoint()
+        if self.monitor: self.monitor.stop()
+        loop = asyncio.get_running_loop()
+        self.monitor = JournalMonitor(self.journal_dir, lambda event: loop.call_soon_threadsafe(self._handle_event, event))
+        # Any records included by both the history read and the live tail are safe:
+        # historical jumps seed the duplicate guard without advancing the route.
+        self.monitor.cursors.update(cursors)
+        self.monitor_task = asyncio.create_task(self.monitor.run())
+
+    def _handle_event(self, event: dict, historical: bool = False) -> None:
+        kind = event.get("event")
+        if kind == "Loadout":
+            self.loadout = event
+            if self.store.state.get("route"):
+                try:
+                    live = parse_ship(event, self.cargo_tonnes)
+                    self.route_stale = live["signature"] != self.store.state["route"].get("ship_signature")
+                except ShipDataError:
+                    self.route_stale = True
+        elif kind in ("Location", "FSDJump", "CarrierJump") and event.get("StarSystem"):
+            self.current_system = {"name": str(event["StarSystem"]), "address": event.get("SystemAddress"), "timestamp": event.get("timestamp")}
+            self.store.state["last_location"] = self.current_system
+            if kind in ("FSDJump", "CarrierJump"):
+                if historical:
+                    self.processed_jump_ids.add(self._jump_id(event))
+                else:
+                    self._advance_if_expected(event)
+            elif kind == "Location" and not historical:
+                self._advance_if_current_waypoint()
+            if event.get("FuelLevel") is not None and self.loadout:
+                self.loadout["FuelLevel"] = event["FuelLevel"]
+        elif kind == "Cargo" and event.get("Vessel", "Ship") == "Ship":
+            # Commodity counts are tonnes in Elite's cargo manifest.
+            self.cargo_tonnes = max(0, float(event.get("Count", 0)))
+            if self.store.state.get("route") and self.loadout:
+                try: self.route_stale = parse_ship(self.loadout, self.cargo_tonnes)["signature"] != self.store.state["route"].get("ship_signature")
+                except ShipDataError: self.route_stale = True
+        elif kind == "LoadGame" and event.get("FuelLevel") is not None:
+            if self.loadout:
+                self.loadout["FuelLevel"] = event["FuelLevel"]
+        elif kind == "FuelScoop" and event.get("Total") is not None and self.loadout:
+            self.loadout["FuelLevel"] = event["Total"]
+        elif kind == "RefuelAll" and self.loadout:
+            capacity = self.loadout.get("FuelCapacity", {})
+            self.loadout["FuelLevel"] = capacity.get("Main", 0) if isinstance(capacity, dict) else capacity
+
+    def _advance_if_expected(self, event: dict) -> None:
+        event_id = self._jump_id(event)
+        if event_id in self.processed_jump_ids:
+            return
+        self.processed_jump_ids.add(event_id)
+        route = self.store.state.get("route")
+        if not route:
+            return
+        if int(self.store.state.get("waypoint_index", 0)) >= len(route.get("jumps", [])):
+            return
+        if not self._advance_if_current_waypoint(event):
+            if (event.get("StarSystem")
+                    and _norm(event["StarSystem"]) != _norm(str(route.get("source", "")))):
+                self.deviation = True
+
+    def _advance_if_current_waypoint(self, location: dict | None = None) -> bool:
+        """Reconcile location with the remaining route, including skipped waypoints."""
+        route = self.store.state.get("route")
+        current = location or self.current_system
+        if not route or not current:
+            return False
+        jumps = route.get("jumps", [])
+        index = int(self.store.state.get("waypoint_index", 0))
+        if index >= len(jumps):
+            return False
+        actual_id = current.get("SystemAddress", current.get("address"))
+        actual_name = _norm(str(current.get("StarSystem", current.get("name", ""))))
+        matched = None
+        for candidate in range(index, len(jumps)):
+            expected = jumps[candidate]
+            expected_id = expected.get("id64", expected.get("SystemAddress"))
+            match = (str(expected_id) == str(actual_id) if expected_id is not None and actual_id is not None
+                     else _norm(str(expected.get("name", ""))) == actual_name)
+            if match:
+                matched = candidate
+                break
+        if matched is None:
+            return False
+        index = matched + 1
+        self.clipboard_request = None
+        self.store.state["waypoint_index"] = index
+        self.deviation = False
+        if index < len(jumps) and self.store.settings.get("auto_copy"):
+            asyncio.create_task(self._copy(jumps[index].get("name", ""), frontend_fallback=True))
+        self.store.save()
+        return True
+
+    @staticmethod
+    def _jump_id(event: dict) -> str:
+        return ":".join(str(event.get(k, "")) for k in ("timestamp", "SystemAddress", "StarSystem", "event"))
+
+    def _ship(self) -> dict:
+        if not self.loadout:
+            raise ShipDataError("Waiting for a Loadout journal event. Launch Elite Dangerous or set a journal directory containing a recent journal.")
+        return parse_ship(self.loadout, self.cargo_tonnes)
+
+    def get_state(self) -> dict:
+        route = self.store.state.get("route")
+        index = int(self.store.state.get("waypoint_index", 0))
+        next_jump = route["jumps"][index] if route and index < len(route["jumps"]) else None
+        try: ship = self._ship()
+        except ShipDataError as e: ship = None; ship_error = str(e)
+        else: ship_error = ""
+        if not ship and self.loadout:
+            fuel_capacity = self.loadout.get("FuelCapacity", {})
+            tank = fuel_capacity.get("Main", 0) if isinstance(fuel_capacity, dict) else fuel_capacity
+            ship = {"ship": self.loadout.get("ShipName") or self.loadout.get("Ship"), "jump_range": self.loadout.get("MaxJumpRange"),
+                    "current_fuel": self.loadout.get("FuelLevel"), "tank_size": tank}
+        return {
+            "current_system": self.current_system, "ship": ship, "ship_error": ship_error,
+            "journal_dir": self.journal_dir, "journal_error": self.discovery_error,
+            "settings": self.store.settings, "route": route, "route_status": self.route_status,
+            "route_error": self.error, "route_stale": self.route_stale, "deviation": self.deviation,
+            "waypoint_index": index, "next_jump": next_jump, "clipboard_message": self.clipboard_message,
+            "clipboard_request": self.clipboard_request,
+            "remaining": max(0, len(route["jumps"]) - index) if route else None,
+        }
+
+    async def update_settings(self, patch: dict) -> dict:
+        if not isinstance(patch, dict): return {"ok": False, "error": "Invalid settings."}
+        allowed = {"auto_origin", "manual_origin", "journal_path", "auto_copy"}
+        self.store.settings.update({k: v for k, v in patch.items() if k in allowed})
+        self.store._validate()
+        self.store.save()
+        if "journal_path" in patch:
+            await self._discover()
+        return {"ok": True, "state": self.get_state()}
+
+    async def retry_journal_discovery(self) -> dict:
+        await self._discover()
+        return self.get_state()
+
+    async def calculate_route(self, destination: str) -> dict:
+        if self._calculating:
+            return {"ok": False, "error": "A route calculation is already in progress."}
+        self._calculating = True
+        self.route_status, self.error = "validating", ""
+        try:
+            ship = self._ship()
+            origin = ((self.current_system or {}).get("name", "") if self.store.settings.get("auto_origin", True)
+                      else self.store.settings.get("manual_origin", "").strip())
+            if not origin: raise ValueError("Current system is unknown. Set a manual origin in Settings.")
+            self.store.state["job"] = {"id": None, "state": "submitting", "destination": destination, "updated_at": time.time()}
+            self.store.save()
+            route = await self.client.calculate(origin, destination, ship, True, self._set_route_state,
+                lambda job_id: self._set_job_id(job_id))
+            jumps = self.client.waypoint_list(route["jumps"], origin)
+            route["jumps"] = jumps
+            if not jumps: raise SpanshError("Spansh returned no destination waypoints.")
+            self.store.state.update({"route": route, "job": None, "waypoint_index": 0})
+            self.clipboard_request = None
+            self.route_status, self.route_stale, self.deviation = "completed", False, False
+            if self.store.settings.get("auto_copy"):
+                await self._copy(jumps[0].get("name", ""), frontend_fallback=True)
+            self.store.save()
+            return {"ok": True, "state": self.get_state()}
+        except asyncio.CancelledError:
+            self.route_status = "cancelled"
+            self.store.state["job"] = None
+            return {"ok": False, "cancelled": True}
+        except (ShipDataError, SpanshError, ValueError) as e:
+            self.error, self.route_status = str(e), "failed"
+            self.store.state["job"] = None
+            return {"ok": False, "error": self.error, "state": self.get_state()}
+        except Exception:
+            logging.getLogger(__name__).exception("Unexpected route calculation failure")
+            self.error, self.route_status = "Could not calculate the route. Please try again.", "failed"
+            self.store.state["job"] = None
+            return {"ok": False, "error": self.error, "state": self.get_state()}
+        finally:
+            self._calculating = False
+            self.store.save()
+
+    def _set_route_state(self, state: str) -> None:
+        self.route_status = state
+        if self.store.state.get("job"):
+            self.store.state["job"]["state"] = state
+            self.store.state["job"]["updated_at"] = time.time()
+            self.store.save()
+
+    def _set_job_id(self, job_id: str) -> None:
+        if self.store.state.get("job"):
+            self.store.state["job"]["id"] = job_id
+            self.store.save()
+
+    async def cancel_route(self) -> dict:
+        await self.client.cancel()
+        self.route_status, self.store.state["job"] = "cancelled", None
+        self.store.save()
+        return self.get_state()
+
+    async def _copy(self, name: str, frontend_fallback: bool = False) -> tuple[bool, str]:
+        async with self._copy_lock:
+            current = self.get_state().get("next_jump")
+            if not current or current.get("name") != name:
+                return False, "Waypoint changed before copying."
+            self.clipboard_request_id += 1
+            self.clipboard_request = None
+            ok, message = await self.clipboard.copy(name)
+            current = self.get_state().get("next_jump")
+            if current and current.get("name") == name:
+                self.clipboard_message = message
+                if not ok and frontend_fallback:
+                    self.clipboard_request = {"id": self.clipboard_request_id, "text": name}
+            return ok, message
+
+    def report_clipboard_result(self, request_id: int, ok: bool, message: str = "") -> dict:
+        if not self.clipboard_request or request_id != self.clipboard_request["id"]:
+            return self.get_state()
+        self.clipboard_request = None
+        self.clipboard_message = message or ("Copied waypoint." if ok else "Clipboard is unavailable in this Decky session.")
+        return self.get_state()
+
+    async def copy_waypoint(self) -> dict:
+        route = self.store.state.get("route")
+        index = int(self.store.state.get("waypoint_index", 0))
+        if not route or index >= len(route["jumps"]): return {"ok": False, "error": "The route is complete."}
+        ok, message = await self._copy(route["jumps"][index].get("name", ""), frontend_fallback=True)
+        return {"ok": ok, "message": message, "request": self.clipboard_request}
+
+    async def end_route(self) -> dict:
+        await self.cancel_route()
+        async with self._copy_lock:
+            self.store.state.update({"route": None, "job": None, "waypoint_index": 0})
+            self.clipboard_request = None
+            self.clipboard_message, self.error, self.route_status = "", "", "idle"
+            self.route_stale = self.deviation = False
+            self.store.save()
+        return self.get_state()
+
+    async def move_waypoint(self, delta: int) -> dict:
+        route = self.store.state.get("route")
+        if not route: return self.get_state()
+        self.store.state["waypoint_index"] = max(0, min(len(route["jumps"]), int(self.store.state.get("waypoint_index", 0)) + int(delta)))
+        await self._waypoint_changed()
+        return self.get_state()
+
+    async def select_waypoint(self, index: int) -> dict:
+        route = self.store.state.get("route")
+        if not route: return self.get_state()
+        self.store.state["waypoint_index"] = max(0, min(len(route["jumps"]) - 1, int(index)))
+        await self._waypoint_changed()
+        return self.get_state()
+
+    async def _waypoint_changed(self) -> None:
+        self.clipboard_request = None
+        self.deviation = False
+        self.store.save()
+        route = self.store.state.get("route")
+        index = int(self.store.state.get("waypoint_index", 0))
+        if route and index < len(route["jumps"]) and self.store.settings.get("auto_copy"):
+            await self._copy(route["jumps"][index].get("name", ""), frontend_fallback=True)

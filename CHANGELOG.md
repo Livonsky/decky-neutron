@@ -1,0 +1,28 @@
+# Changelog
+
+## 0.1.2 — 2026-10-21
+
+- Restore the compact interface used before the 0.1.1 redesign.
+- Keep the routing, clipboard and journal fixes introduced in 0.1.1.
+- Use the corrected neutron-boost flag in the waypoint label.
+- Guard route calculation from repeated Enter-key submissions.
+
+## 0.1.1 — 2026-10-21
+
+- Derive the neutron-boost label from the departure system.
+- Clear acknowledged clipboard requests to prevent stale copies when reopening the panel.
+- Add a browser fallback for manual waypoint copying and support names such as `Sagittarius A*`.
+- Advance the route when the player reaches a later remaining waypoint.
+- Use ship cargo counts and ignore SRV cargo updates.
+- Handle full refuelling events.
+- Guard concurrent route requests and report unexpected calculation and HTTP polling errors.
+- Resolve the clipboard user and home directory from the runtime environment.
+- Omit source maps from installation archives.
+- Introduce a UI redesign, subsequently reverted in 0.1.2 following on-device feedback.
+
+## 0.1.0 — 2026-10-20
+
+- Initial neutron-route planner with Spansh integration.
+- Journal-based location, loadout and route-progress tracking.
+- Manual and automatic waypoint copying.
+- Persistent route state, journal discovery and compact Decky interface.
