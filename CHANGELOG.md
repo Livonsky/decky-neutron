@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.4
+
+- Fix the “Unknown algorithm default” error when calculating a route by using the Spansh Galaxy Plotter’s current default algorithm, `beam`.
+
 ## 0.1.3 — 2026-10-21
 
 - Rename the plugin and its interface to Decky Neutron.

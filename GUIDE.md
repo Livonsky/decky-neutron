@@ -4,7 +4,7 @@
 
 Plan neutron routes with Spansh, track your jumps and copy the next waypoint.
 
-**Current version:** 0.1.3 · **Target platform:** Steam Deck / SteamOS · **Status:** early release
+**Current version:** 0.1.4 · **Target platform:** Steam Deck / SteamOS · **Status:** early release
 
 ## Features
 
@@ -23,7 +23,7 @@ The bundled clipboard helper targets Linux x86-64. Other distributions and hardw
 
 ## Installation
 
-1. In Desktop Mode, download `DeckyNeutron-v0.1.3.zip` from [Releases](https://github.com/Livonsky/decky-neutron/releases/latest) to your Steam Deck. Leave it as a ZIP.
+1. In Desktop Mode, download `DeckyNeutron-v0.1.4.zip` from [Releases](https://github.com/Livonsky/decky-neutron/releases/tag/v0.1.4) to your Steam Deck. Leave it as a ZIP.
 2. Return to Gaming Mode, press the **…** button and open **Decky** (the plug icon).
 3. Open Decky’s **Settings** (gear icon). Under **General**, enable **Developer mode**.
 4. Open the **Developer** tab. Under **Install Plugin from ZIP File**, select **Browse**.
@@ -82,7 +82,7 @@ pnpm run build
 pnpm run package
 ```
 
-The package command creates `build/DeckyNeutron-v0.1.3.zip`. Source maps, Python caches and development fixtures are omitted from the archive.
+The package command creates `build/DeckyNeutron-v0.1.4.zip`. Source maps, Python caches and development fixtures are omitted from the archive.
 
 ```text
 src/                    Decky frontend (React / TypeScript)

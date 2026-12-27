@@ -139,7 +139,7 @@ class SpanshClient:
             "range_boost": ship.get("range_boost", 0), "supercharge_multiplier": ship.get("neutron_multiplier", 4) if neutron else 1,
             "injection_multiplier": 1.0, "use_supercharge": "true" if neutron else "false", "is_supercharged": "false",
             "use_injections": "false", "exclude_secondary": "false", "refuel_every_scoopable": "true",
-            "reserve_size": ship["internal_tank_size"], "algorithm": "default", "max_time": 60,
+            "reserve_size": ship["internal_tank_size"], "algorithm": "beam", "max_time": 60,
         }
         return urllib.parse.urlencode(values).encode()
 
