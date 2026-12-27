@@ -22,11 +22,14 @@ class Plugin:
         if hasattr(self, "navigator"):
             await self.navigator.stop()
 
-    async def get_state(self):
-        return self.navigator.get_state()
+    async def get_state(self, known_revision: str = ""):
+        return self.navigator.get_state(known_revision)
 
     async def update_settings(self, patch: dict):
         return await self.navigator.update_settings(patch)
+
+    async def suggest_systems(self, query: str):
+        return await self.navigator.client.suggest(query)
 
     async def calculate_route(self, destination: str):
         return await self.navigator.calculate_route(destination)

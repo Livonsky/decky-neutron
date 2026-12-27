@@ -4,7 +4,7 @@
 
 Plan neutron routes with Spansh, track your jumps and copy the next waypoint.
 
-**Current version:** 0.1.4 · **Target platform:** Steam Deck / SteamOS · **Status:** early release
+**Current version:** 0.2.0 · **Target platform:** Steam Deck / SteamOS · **Status:** early release
 
 ## Features
 
@@ -23,7 +23,7 @@ The bundled clipboard helper targets Linux x86-64. Other distributions and hardw
 
 ## Installation
 
-1. In Desktop Mode, download `DeckyNeutron-v0.1.4.zip` from [Releases](https://github.com/Livonsky/decky-neutron/releases/tag/v0.1.4) to your Steam Deck. Leave it as a ZIP.
+1. In Desktop Mode, download `DeckyNeutron-v0.2.0.zip` from [Releases](https://github.com/Livonsky/decky-neutron/releases/tag/v0.2.0) to your Steam Deck. Leave it as a ZIP.
 2. Return to Gaming Mode, press the **…** button and open **Decky** (the plug icon).
 3. Open Decky’s **Settings** (gear icon). Under **General**, enable **Developer mode**.
 4. Open the **Developer** tab. Under **Install Plugin from ZIP File**, select **Browse**.
@@ -37,7 +37,7 @@ Updating from Neutron Navigator? Install this ZIP, then restart Decky Loader or 
 ## Using the plugin
 
 1. Check that **Current system** and your ship information have appeared.
-2. Enter a **Destination system** and select **Calculate**.
+2. Enter a **Destination system** and select **Calculate**. After three characters, choose a Spansh suggestion with a tap or the D-pad and **A**, or keep typing. Manual origins work the same way.
 3. Press the **Next waypoint** card to copy its system name, then paste it into Elite's galaxy map.
 4. Make your jump. The journal monitor updates the current system, route progress and next waypoint.
 
@@ -58,6 +58,10 @@ The waypoint selector lets you choose another point in the route. Route completi
 | Detect origin automatically | Use your latest journal location as the starting system. |
 | Copy next waypoint automatically | Copy the next system when route progress advances. |
 | Journal folder override | Use an exact journal directory instead of automatic discovery. Leave empty for automatic discovery. |
+| Jump notifications | Show a silent, three-second notification after a tracked jump. Off by default. |
+| Clear route | Remove the saved route and progress. |
+| Advanced routing → Algorithm | Use Beam (default), Fuel, Fuel Jumps, Guided, Optimistic or Pessimistic for the next calculation. |
+| Advanced routing → Fuel reserve | Leave 0 t for normal plotting. A 2 t reserve asks Spansh to exclude 2 t from fuel available for jumps. The game can still consume that fuel. |
 | Retry journal discovery | Search again after changing the game installation or journal location. |
 
 Steam library folders are read from Steam's own configuration. An additional library-path field is not needed.
@@ -66,7 +70,7 @@ Found a problem? [Open an issue](https://github.com/Livonsky/decky-neutron/issue
 
 ## Privacy
 
-Journal files are processed locally. Route requests send the origin, destination and ship parameters needed by Spansh. The plugin does not upload journal files, simulate game input or collect analytics.
+Journal files are processed locally. System suggestions send the typed system name to Spansh after a short pause, starting at three characters. Suggestions are not saved to disk. Route requests send the origin, destination and ship parameters needed by Spansh. The plugin does not upload journal files, simulate game input or collect analytics.
 
 Settings and route progress are stored in Decky's plugin settings and runtime directories. Personal journal files, local ship fixtures, credentials and build outputs are excluded from Git.
 
@@ -82,7 +86,7 @@ pnpm run build
 pnpm run package
 ```
 
-The package command creates `build/DeckyNeutron-v0.1.4.zip`. Source maps, Python caches and development fixtures are omitted from the archive.
+The package command creates `build/DeckyNeutron-v0.2.0.zip`. Source maps, Python caches and development fixtures are omitted from the archive.
 
 ```text
 src/                    Decky frontend (React / TypeScript)

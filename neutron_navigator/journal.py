@@ -22,7 +22,8 @@ def _library_paths(roots: Iterable[str], extras: Iterable[str]) -> list[str]:
         found.append(root)
         config = os.path.join(root, "steamapps/libraryfolders.vdf")
         try:
-            content = open(config, encoding="utf-8", errors="ignore").read()
+            with open(config, encoding="utf-8", errors="ignore") as config_file:
+                content = config_file.read()
         except OSError:
             continue
         # VDF string path values; accommodates both older and newer libraryfolders formats.
@@ -53,26 +54,30 @@ def discover_journal_dirs(home: str | None = None, extra_libraries: Iterable[str
     return result
 
 
-def journal_files(directory: str) -> list[str]:
-    return sorted(glob.glob(os.path.join(directory, "Journal.*.log")), key=lambda p: os.path.getmtime(p))
-
-
-def read_historical(directory: str) -> list[dict]:
-    events = []
-    for path in journal_files(directory):
+def _ordered(paths: Iterable[str]) -> list[str]:
+    files = []
+    for path in paths:
         try:
-            with open(path, encoding="utf-8", errors="replace") as f:
-                for line in f:
-                    try:
-                        record = json.loads(line)
-                        if isinstance(record, dict) and record.get("event") in {"LoadGame", "Location", "FSDJump", "CarrierJump", "Loadout", "Cargo", "FuelScoop", "RefuelAll"}:
-                            events.append(record)
-                    except ValueError:
-                        continue
+            files.append((os.stat(path).st_mtime_ns, path))
         except OSError:
             continue
-    events.sort(key=lambda e: str(e.get("timestamp", "")))
-    return events
+    return [path for _, path in sorted(files)]
+
+
+def _paths(directory: str) -> set[str]:
+    return set(glob.glob(os.path.join(glob.escape(directory), "Journal.*.log")))
+
+
+def journal_files(directory: str) -> list[str]:
+    return _ordered(_paths(directory))
+
+
+def latest_mtime(directory: str) -> int:
+    files = journal_files(directory)
+    try:
+        return os.stat(files[-1]).st_mtime_ns if files else -1
+    except OSError:
+        return -1
 
 
 @dataclass
@@ -80,44 +85,139 @@ class Cursor:
     path: str
     offset: int = 0
     partial: bytes = b""
+    inode: int = 0
+    modified: int = 0
+    tail: bytes = b""
+
+
+def _reverse_lines(stream, end: int):
+    """Read a fixed snapshot backwards without loading an entire travel history."""
+    suffix = b""
+    while end:
+        start = max(0, end - 65536)
+        stream.seek(start)
+        lines = (stream.read(end - start) + suffix).split(b"\n")
+        suffix = lines[0]
+        yield from reversed(lines[1:])
+        end = start
+    yield suffix
+
+
+def _record(raw: bytes) -> dict | None:
+    try:
+        event = json.loads(raw)
+    except (ValueError, UnicodeDecodeError):
+        return None
+    return event if isinstance(event, dict) else None
+
+
+def read_historical(directory: str, files: list[str] | None = None, cursor: Cursor | None = None) -> list[dict]:
+    events = []
+    found = set()
+    # A session normally has LoadGame near the start of its first file.
+    # Limit fallback for damaged journals and directories full of empty logs.
+    recent = files if files is not None else journal_files(directory)
+    for path in reversed(recent[-8:]):
+        try:
+            with open(path, "rb") as stream:
+                info = os.fstat(stream.fileno())
+                lines = _reverse_lines(stream, info.st_size)
+                partial = next(lines)
+                if cursor and path == cursor.path:
+                    cursor.offset, cursor.partial = info.st_size, partial
+                    cursor.inode, cursor.modified = info.st_ino, info.st_mtime_ns
+                    stream.seek(max(0, info.st_size - 128))
+                    cursor.tail = stream.read(min(128, info.st_size))
+                for raw in lines:
+                    event = _record(raw)
+                    if not event:
+                        continue
+                    kind = event.get("event")
+                    if kind == "LoadGame":
+                        events.append(event)
+                        return events[::-1]
+                    keys = set()
+                    if kind == "Loadout":
+                        keys.add("ship")
+                    if kind == "Cargo" and event.get("Vessel", "Ship") == "Ship":
+                        keys.add("cargo")
+                    if kind in ("Location", "FSDJump", "CarrierJump") and event.get("StarSystem"):
+                        keys.add("location")
+                    if kind in ("FuelScoop", "RefuelAll") or (kind in ("FSDJump", "CarrierJump", "Location", "Loadout") and "FuelLevel" in event):
+                        keys.add("fuel")
+                    if keys - found:
+                        events.append(event)
+                        found.update(keys)
+                    if len(found) == 4:
+                        return events[::-1]
+        except OSError:
+            continue
+    return events[::-1]
 
 
 class JournalMonitor:
     def __init__(self, directory: str, on_event: Callable[[dict], None], poll_seconds: float = 1.5):
         self.directory, self.on_event, self.poll_seconds = directory, on_event, poll_seconds
-        self.cursors: dict[str, Cursor] = {}
-        self.seen: set[tuple[str, str]] = set()
+        self.active: Cursor | None = None
+        self.known: set[str] = set()
+        self.directory_stamp = None
         self.running = False
 
+    def snapshot(self) -> list[dict]:
+        self.directory_stamp = os.stat(self.directory).st_mtime_ns
+        files = journal_files(self.directory)
+        self.known = set(files)
+        self.active = Cursor(files[-1]) if files else None
+        return read_historical(self.directory, files, self.active)
+
+    def _tail(self, cursor: Cursor) -> None:
+        try:
+            info = os.stat(cursor.path)
+            if (info.st_ino, info.st_size, info.st_mtime_ns) == (cursor.inode, cursor.offset, cursor.modified):
+                return
+            with open(cursor.path, "rb") as stream:
+                info = os.fstat(stream.fileno())
+                stream.seek(max(0, cursor.offset - len(cursor.tail)))
+                if (info.st_ino != cursor.inode or info.st_size < cursor.offset
+                        or stream.read(len(cursor.tail)) != cursor.tail):
+                    cursor.offset, cursor.partial, cursor.tail = 0, b"", b""
+                stream.seek(cursor.offset)
+                chunk = stream.read(max(0, info.st_size - cursor.offset))
+                cursor.tail = (cursor.tail + chunk)[-128:]
+                cursor.offset = stream.tell()
+                cursor.inode, cursor.modified = info.st_ino, info.st_mtime_ns
+        except OSError:
+            return
+        lines = (cursor.partial + chunk).split(b"\n")
+        cursor.partial = lines.pop()
+        for raw in lines:
+            event = _record(raw)
+            if event:
+                self.on_event(event)
+
     def _poll_once(self) -> None:
-        for path in journal_files(self.directory):
-            cursor = self.cursors.setdefault(path, Cursor(path))
+        try:
+            stamp = os.stat(self.directory).st_mtime_ns
+        except OSError:
+            self.directory_stamp = None
+            return
+        if self.active:
+            self._tail(self.active)
+        if stamp == self.directory_stamp:
+            return
+        files = _paths(self.directory)
+        for path in _ordered(files - self.known):
             try:
-                size = os.path.getsize(path)
-                if size < cursor.offset:
-                    cursor.offset, cursor.partial = 0, b""
-                with open(path, "rb") as f:
-                    f.seek(cursor.offset)
-                    chunk = f.read()
-                    cursor.offset = f.tell()
+                if self.active and self.active.path in files and os.stat(path).st_mtime_ns < self.active.modified:
+                    continue
             except OSError:
                 continue
-            lines = (cursor.partial + chunk).split(b"\n")
-            cursor.partial = lines.pop()
-            for raw in lines:
-                try:
-                    event = json.loads(raw.decode("utf-8"))
-                except (ValueError, UnicodeDecodeError):
-                    continue
-                if not isinstance(event, dict):
-                    continue
-                key = (path, str(event.get("timestamp", "")) + ":" + str(event.get("event", "")) + ":" + str(event.get("SystemAddress", event.get("StarSystem", ""))))
-                if key in self.seen:
-                    continue
-                self.seen.add(key)
-                if len(self.seen) > 4096:
-                    self.seen = set(list(self.seen)[-2048:])
-                self.on_event(event)
+            self.active = Cursor(path)
+            self._tail(self.active)
+        self.known = files
+        if self.active and self.active.path not in self.known:
+            self.active = None
+        self.directory_stamp = stamp
 
     async def run(self) -> None:
         self.running = True

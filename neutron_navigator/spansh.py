@@ -11,11 +11,9 @@ import urllib.request
 import random
 from typing import Any, Callable
 
+from .settings import ALGORITHMS
+
 API = "https://spansh.co.uk/api"
-PARAMS = ("source", "destination", "base_mass", "cargo", "tank_size", "internal_tank_size",
-          "fuel_power", "fuel_multiplier", "max_fuel_per_jump", "optimal_mass", "range_boost",
-          "supercharge_multiplier", "injection_multiplier", "use_supercharge", "is_supercharged",
-          "use_injections", "exclude_secondary", "refuel_every_scoopable", "reserve_size", "algorithm", "max_time")
 
 
 class SpanshError(RuntimeError):
@@ -28,6 +26,26 @@ class SpanshClient:
         self.http_timeout, self.poll_interval, self.max_wait = http_timeout, poll_interval, max_wait
         self._request = request or self._http
         self._task: asyncio.Task | None = None
+
+    async def suggest(self, query: str) -> list[str]:
+        if not isinstance(query, str):
+            return []
+        query = query.strip()
+        if not 3 <= len(query) <= 128 or not query.isprintable():
+            return []
+        url = f"{API}/systems/field_values/system_names?" + urllib.parse.urlencode({"q": query})
+        try:
+            status, body = await asyncio.to_thread(self._request, "GET", url, None, 4)
+            if status != 200:
+                return []
+            result = json.loads(body)
+        except (OSError, ValueError):
+            return []
+        names = result.get("values") if isinstance(result, dict) else None
+        if not isinstance(names, list):
+            return []
+        return list(dict.fromkeys(n for n in names if isinstance(n, str)
+                                  and 0 < len(n) <= 128 and n.isprintable()))[:5]
 
     @staticmethod
     def waypoint_list(jumps: list[dict], origin: str) -> list[dict]:
@@ -124,13 +142,18 @@ class SpanshClient:
         raise SpanshError("Spansh request failed after retries.")
 
     @staticmethod
-    def form_data(origin: str, destination: str, ship: dict[str, Any], neutron: bool) -> bytes:
+    def form_data(origin: str, destination: str, ship: dict[str, Any], neutron: bool,
+                  algorithm: str = "beam", fuel_reserve: float = 0) -> bytes:
         if not origin.strip() or not destination.strip():
             raise SpanshError("Enter an origin and destination.")
         required = ("base_mass", "tank_size", "internal_tank_size", "fuel_power", "fuel_multiplier", "max_fuel_per_jump", "optimal_mass")
         missing = [key for key in required if ship.get(key) is None]
         if missing:
             raise SpanshError("Ship data is incomplete: " + ", ".join(missing))
+        if algorithm not in ALGORITHMS:
+            raise SpanshError("Unsupported routing algorithm.")
+        if not 0 <= fuel_reserve < ship["tank_size"]:
+            raise SpanshError("Fuel reserve must be smaller than your main tank. Check Advanced settings.")
         values = {
             "source": origin.strip(), "destination": destination.strip(), "base_mass": ship["base_mass"],
             "cargo": ship.get("cargo", 0), "tank_size": ship["tank_size"], "internal_tank_size": ship["internal_tank_size"],
@@ -139,16 +162,17 @@ class SpanshClient:
             "range_boost": ship.get("range_boost", 0), "supercharge_multiplier": ship.get("neutron_multiplier", 4) if neutron else 1,
             "injection_multiplier": 1.0, "use_supercharge": "true" if neutron else "false", "is_supercharged": "false",
             "use_injections": "false", "exclude_secondary": "false", "refuel_every_scoopable": "true",
-            "reserve_size": ship["internal_tank_size"], "algorithm": "beam", "max_time": 60,
+            "reserve_size": fuel_reserve, "algorithm": algorithm, "max_time": 60,
         }
         return urllib.parse.urlencode(values).encode()
 
-    async def calculate(self, origin: str, destination: str, ship: dict, neutron: bool, on_state: Callable[[str], None] | None = None, on_job: Callable[[str], None] | None = None) -> dict:
+    async def calculate(self, origin: str, destination: str, ship: dict, neutron: bool, on_state: Callable[[str], None] | None = None, on_job: Callable[[str], None] | None = None,
+                        algorithm: str = "beam", fuel_reserve: float = 0) -> dict:
         if self._task and not self._task.done():
             raise SpanshError("A route calculation is already in progress.")
         async def run():
             if on_state: on_state("submitting")
-            status, payload = await self._json("POST", f"{API}/generic/route", self.form_data(origin, destination, ship, neutron))
+            status, payload = await self._json("POST", f"{API}/generic/route", self.form_data(origin, destination, ship, neutron, algorithm, fuel_reserve))
             if status != 202 or not isinstance(payload.get("job"), str):
                 raise SpanshError(str(payload.get("error") or f"Spansh rejected the route (HTTP {status})."))
             job = payload["job"]
@@ -167,9 +191,12 @@ class SpanshClient:
                     jumps = route.get("jumps") if isinstance(route, dict) else None
                     if not isinstance(jumps, list) or not jumps:
                         raise SpanshError("Spansh completed the job without a route.")
+                    if any(not isinstance(j, dict) or not isinstance(j.get("name"), str)
+                           or not j["name"].strip() for j in jumps):
+                        raise SpanshError("Spansh returned an invalid waypoint.")
                     return {"job": job, "jumps": jumps, "source": origin, "destination": destination, "ship_signature": ship["signature"], "created_at": time.time()}
                 if api_status in ("error", "failed") or state in ("failed", "error"):
-                    raise SpanshError(str(result.get("message") or "Spansh route calculation failed."))
+                    raise SpanshError(str(result.get("message") or result.get("error") or "Spansh route calculation failed."))
                 if state not in ("queued", "started", "running", "processing", ""):
                     raise SpanshError(f"Unexpected Spansh job state: {state}")
                 if on_state: on_state("calculating")

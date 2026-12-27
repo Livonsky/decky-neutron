@@ -73,8 +73,11 @@ def parse_ship(loadout: dict, cargo_tonnes: float = 0.0) -> dict[str, Any]:
         "guardian_booster": bool(booster), "range_boost": float(GUARDIAN_BOOSTERS.get(booster_symbol, 0.0)) if booster else 0.0,
         "neutron_multiplier": float(special.get("neutron_multiplier", spec.get("neutron_multiplier", 4.0))),
         "jump_range": float(loadout.get("MaxJumpRange", 0)),
-        "signature": f"{loadout.get('ShipID')}:{symbol}:{optimal_mass}:{loadout.get('UnladenMass')}:{cargo_tonnes}",
     }
+    params["signature"] = json.dumps([params[key] for key in (
+        "ship_id", "drive_symbol", "optimal_mass", "base_mass", "cargo", "tank_size",
+        "internal_tank_size", "range_boost", "max_fuel_per_jump", "neutron_multiplier",
+        "fuel_power", "fuel_multiplier")], separators=(",", ":"))
     if params["jump_range"] <= 0:
         raise ShipDataError("The Loadout is missing the in-game maximum jump range.")
     return params

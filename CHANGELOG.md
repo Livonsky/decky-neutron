@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.2.0
+
+- Suggest systems from Spansh for the destination and manual origin.
+- Add optional silent waypoint, refuelling and arrival notifications.
+- Add six routing algorithms and a separate fuel reserve under Advanced routing. Defaults are Beam and 0 t.
+- Read recent journal records at startup and follow changes to the active journal.
+- Reject outdated calculations after origin, ship or cargo changes. Track booster changes on new routes.
+- Avoid resending unchanged routes and reporting clipboard timeouts as successful copies.
+- Add Clear route in settings and hide the waypoint selector after arrival.
+
+Routes saved by older versions may show a ship change warning until you recalculate.
+
 ## 0.1.4
 
 - Fix the “Unknown algorithm default” error when calculating a route by using the Spansh Galaxy Plotter’s current default algorithm, `beam`.

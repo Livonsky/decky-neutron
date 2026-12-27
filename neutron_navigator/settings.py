@@ -5,9 +5,11 @@ import os
 import tempfile
 from typing import Any
 
+ALGORITHMS = ("beam", "fuel", "fuel_jumps", "guided", "optimistic", "pessimistic")
+
 DEFAULTS: dict[str, Any] = {
     "auto_origin": True, "manual_origin": "", "journal_path": "",
-    "auto_copy": True,
+    "auto_copy": True, "jump_notifications": False, "algorithm": "beam", "fuel_reserve": 0,
 }
 
 
@@ -36,6 +38,11 @@ class StateStore:
     def _validate(self) -> None:
         self.settings["auto_origin"] = bool(self.settings.get("auto_origin", True))
         self.settings["auto_copy"] = bool(self.settings.get("auto_copy", True))
+        self.settings["jump_notifications"] = self.settings.get("jump_notifications") is True
+        if self.settings.get("algorithm") not in ALGORITHMS:
+            self.settings["algorithm"] = "beam"
+        if type(self.settings.get("fuel_reserve")) not in (int, float) or self.settings["fuel_reserve"] not in (0, 0.5, 1, 2, 4, 8):
+            self.settings["fuel_reserve"] = 0
         # Older versions exposed this option; neutron routing is now always enabled.
         self.settings.pop("neutron_routing", None)
         # Steam libraries are discovered from Steam's own libraryfolders.vdf.

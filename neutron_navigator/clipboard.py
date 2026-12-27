@@ -4,7 +4,6 @@ import asyncio
 import os
 import pwd
 import unicodedata
-import signal
 import shutil
 from pathlib import Path
 
@@ -19,13 +18,6 @@ class ClipboardService:
         self._gamescope_env = Path(self.runtime_dir) / "gamescope-environment"
         self._deck_xauthority = home / ".Xauthority"
         self.owners: set[asyncio.subprocess.Process] = set()
-        self._reapers: set[asyncio.Task] = set()
-
-    async def _reap(self, proc: asyncio.subprocess.Process) -> None:
-        try:
-            await proc.wait()
-        finally:
-            self.owners.discard(proc)
 
     def _desktop_environment(self, env: dict[str, str]) -> dict[str, str]:
         """Recover the Game Mode XWayland connection omitted by Decky's service env."""
@@ -85,41 +77,37 @@ class ClipboardService:
         for args in candidates:
             try:
                 proc = await asyncio.create_subprocess_exec(*args, stdin=asyncio.subprocess.PIPE,
-                    stdout=asyncio.subprocess.DEVNULL, stderr=asyncio.subprocess.PIPE,
+                    stdout=asyncio.subprocess.DEVNULL, stderr=asyncio.subprocess.DEVNULL,
                     env=env if args[0] == "wl-copy" else desktop_env, start_new_session=True)
-                assert proc.stdin is not None
-                proc.stdin.write(value.encode("utf-8"))
-                await proc.stdin.drain()
-                proc.stdin.close()
-                await proc.stdin.wait_closed()
+                # Default clipboard helpers fork their own selection owner. Do not
+                # inherit a stderr pipe from it or asyncio may wait for the owner.
+                self.owners.add(proc)
                 try:
-                    await asyncio.wait_for(proc.wait(), timeout=0.25)
-                except asyncio.TimeoutError:
-                    # wl-copy/xclip remain alive while they own the selection; this is expected.
-                    self.owners.add(proc)
-                    reaper = asyncio.create_task(self._reap(proc))
-                    self._reapers.add(reaper)
-                    reaper.add_done_callback(self._reapers.discard)
-                    return True, "Copied waypoint."
+                    assert proc.stdin is not None
+                    proc.stdin.write(value.encode("utf-8"))
+                    await proc.stdin.drain()
+                    proc.stdin.close()
+                    await proc.stdin.wait_closed()
+                    await asyncio.wait_for(proc.wait(), timeout=2)
+                finally:
+                    await self._finish(proc)
                 if proc.returncode == 0:
                     return True, "Copied waypoint."
                 detail = "clipboard process exited with status " + str(proc.returncode)
-            except (OSError, asyncio.TimeoutError) as e:
+            except asyncio.TimeoutError:
+                detail = "clipboard helper timed out"
+            except OSError as e:
                 detail = str(e)
         return False, "Clipboard write failed: " + (detail or "no clipboard provider accepted the text")
 
+    async def _finish(self, proc: asyncio.subprocess.Process) -> None:
+        self.owners.discard(proc)
+        if proc.returncode is None:
+            try:
+                proc.kill()
+            except ProcessLookupError:
+                pass
+            await proc.wait()
+
     async def close(self) -> None:
-        owners = tuple(self.owners)
-        for proc in owners:
-            if proc.returncode is None:
-                try:
-                    os.killpg(proc.pid, signal.SIGTERM)
-                except ProcessLookupError:
-                    pass
-                except OSError:
-                    proc.terminate()
-        if owners:
-            await asyncio.gather(*(p.wait() for p in owners), return_exceptions=True)
-        if self._reapers:
-            await asyncio.gather(*tuple(self._reapers), return_exceptions=True)
-        self.owners.clear()
+        await asyncio.gather(*(self._finish(proc) for proc in tuple(self.owners)))
