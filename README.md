@@ -1,42 +1,33 @@
 # Decky Neutron
 
-**Neutron route plotting with Spansh for Elite Dangerous, with automatic copying of the next jump destination to your clipboard.**
+**English** · [Русский](README.ru.md)
 
-Your next waypoint is copied after each jump, even with the plugin panel closed.
+Plot neutron routes in **Elite Dangerous** with [Spansh](https://spansh.co.uk/). After each jump, Decky Neutron **automatically copies the next system to your clipboard**, even with the panel closed. Just paste it into the galaxy map.
 
-**[Download v0.2.0 preview](https://github.com/Livonsky/decky-neutron/releases/tag/v0.2.0)**
+[**Download v0.2.1 (ZIP)**](https://github.com/Livonsky/decky-neutron/releases/download/v0.2.1/DeckyNeutron-v0.2.1.zip) · [All releases](https://github.com/Livonsky/decky-neutron/releases) · [What's new](CHANGELOG.md)
 
-[Stable release (v0.1.4)](https://github.com/Livonsky/decky-neutron/releases/tag/v0.1.4)
+## Install on Steam Deck
 
-## Install
+You’ll need SteamOS, [Decky Loader](https://decky.xyz/) and Elite Dangerous.
 
-Requires SteamOS, Decky Loader and Elite Dangerous.
+1. In Desktop Mode, download the ZIP above to **Downloads**. Leave it zipped.
+2. Return to Gaming Mode, press **…** and open **Decky** (the plug icon).
+3. Open **Settings** (the gear icon) → **General** and enable **Developer mode**.
+4. Open **Developer** → **Install Plugin from ZIP File** → **Browse**.
+5. Accept the third-party plugin prompt, select `DeckyNeutron-v0.2.1.zip` in **Downloads** and finish the installation.
 
-1. In Desktop Mode, download `DeckyNeutron-v0.2.0.zip` from [Releases](https://github.com/Livonsky/decky-neutron/releases/tag/v0.2.0) to your Steam Deck. Leave it as a ZIP.
-2. Return to Gaming Mode, press the **…** button and open **Decky** (the plug icon).
-3. Open Decky’s **Settings** (gear icon). Under **General**, enable **Developer mode**.
-4. Open the **Developer** tab. Under **Install Plugin from ZIP File**, select **Browse**.
-5. Accept Decky’s third-party plugin prompt, then select the ZIP in your **Downloads** folder and complete the installation.
-6. Open **Decky Neutron** from the plugin list, launch Elite Dangerous and load into your ship.
+## Fly your first route
 
-Download the named plugin ZIP from the release assets, not GitHub’s **Source code** archives.
+1. Load into your ship and open **Decky Neutron**. Check **Current system** and your ship details.
+2. Enter a **Destination system** and press **Calculate**. Spansh suggests systems after three characters.
+3. Paste the first waypoint into the galaxy map. After each jump, paste again for the next system. To copy it manually, press the **Next waypoint** card.
 
-Updating from Neutron Navigator? Install this ZIP, then restart Decky Loader or your Steam Deck. Your settings and saved route stay in the same internal folder.
+The progress bar shows how many jumps are left. **Refuel on arrival** marks an upcoming stop. Once you arrive, the reminder stays beside **Current system** until you refuel or leave.
 
-## Fly
+Automatic copying is on by default. Background copying needs the system clipboard service. If it’s unavailable, keep the panel open for the browser fallback.
 
-Load into your ship, enter a destination and calculate a route. Enable **Copy next waypoint automatically**, then paste the next system into the galaxy map after each jump. You can also press the waypoint card to copy it manually.
+Under **Settings & Diagnostics**, you can enable silent jump notifications or open **Advanced routing** to change the algorithm and fuel reserve.
 
-Type three characters for system suggestions. Under **Settings & Diagnostics**, enable silent jump notifications or open **Advanced routing** to change the algorithm and fuel reserve.
+[Guide](GUIDE.md) · [Report an issue](https://github.com/Livonsky/decky-neutron/issues) · [Contributing](CONTRIBUTING.md)
 
-Background copying requires the system clipboard provider; the fallback works with the panel open.
-
-[Guide](GUIDE.md) · [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md)
-
-Found a problem? [Open an issue](https://github.com/Livonsky/decky-neutron/issues).
-
-## Credits
-
-Powered by Spansh and Decky Loader. Independent community project.
-
-[MIT license](LICENSE) · [Third-party notices](THIRD_PARTY_NOTICES.md) · [FSD data sources](FSD_DATA_SOURCES.md)
+Independent community project powered by Spansh and Decky Loader. [MIT license](LICENSE) · [Third-party notices](THIRD_PARTY_NOTICES.md) · [FSD data sources](FSD_DATA_SOURCES.md)

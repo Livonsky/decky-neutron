@@ -4,7 +4,7 @@
 
 Plan neutron routes with Spansh, track your jumps and copy the next waypoint.
 
-**Current version:** 0.2.0 · **Target platform:** Steam Deck / SteamOS · **Status:** early release
+**Current version:** 0.2.1 · **Target platform:** Steam Deck / SteamOS
 
 ## Features
 
@@ -23,7 +23,7 @@ The bundled clipboard helper targets Linux x86-64. Other distributions and hardw
 
 ## Installation
 
-1. In Desktop Mode, download `DeckyNeutron-v0.2.0.zip` from [Releases](https://github.com/Livonsky/decky-neutron/releases/tag/v0.2.0) to your Steam Deck. Leave it as a ZIP.
+1. In Desktop Mode, download the [v0.2.1 ZIP](https://github.com/Livonsky/decky-neutron/releases/download/v0.2.1/DeckyNeutron-v0.2.1.zip) or copy a local build to your Steam Deck. Leave it as a ZIP.
 2. Return to Gaming Mode, press the **…** button and open **Decky** (the plug icon).
 3. Open Decky’s **Settings** (gear icon). Under **General**, enable **Developer mode**.
 4. Open the **Developer** tab. Under **Install Plugin from ZIP File**, select **Browse**.
@@ -43,13 +43,15 @@ Updating from Neutron Navigator? Install this ZIP, then restart Decky Loader or 
 
 With automatic copying enabled, the next waypoint is copied after a tracked jump even when the panel is closed, provided the system clipboard provider is available. The browser fallback requires the panel to be open.
 
-To enter a different origin, disable **Detect origin automatically** in settings. The origin input then becomes editable in the current-system area.
+To enter a different origin, disable **Detect origin automatically** in settings. The **Origin** field appears below **Current system**. Select a suggestion with **A** or Enter. Press **B** on a suggestion or Escape to cancel. You can also type a full name and use **Calculate**.
 
 The waypoint selector lets you choose another point in the route. Route completion is a status, not a selectable or copyable waypoint.
 
 ### Range and fuel
 
 **Max range** displays `MaxJumpRange` from the journal's loadout. It is not a continuously calculated jump range for the ship's current fuel and cargo. Fuel is updated from supported journal events.
+
+**Refuel on arrival** marks a future stop. Once there, the current system shows a reminder until a refuelling event or departure. If the panel loses contact with the backend, use **Retry** to request an update.
 
 ## Settings
 
@@ -86,7 +88,7 @@ pnpm run build
 pnpm run package
 ```
 
-The package command creates `build/DeckyNeutron-v0.2.0.zip`. Source maps, Python caches and development fixtures are omitted from the archive.
+The package command creates `build/DeckyNeutron-v0.2.1.zip`. Source maps, Python caches and development fixtures are omitted from the archive.
 
 ```text
 src/                    Decky frontend (React / TypeScript)

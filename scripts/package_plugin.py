@@ -10,7 +10,7 @@ out = root / "build"
 stage = out / "NeutronNavigator"
 if stage.exists(): shutil.rmtree(stage)
 stage.mkdir(parents=True)
-for name in ("main.py", "plugin.json", "package.json", "README.md", "GUIDE.md", "CHANGELOG.md", "CONTRIBUTING.md", "LICENSE", "THIRD_PARTY_NOTICES.md", "FSD_DATA_SOURCES.md", "neutron_navigator", "dist", "bin", "vendor"):
+for name in ("main.py", "plugin.json", "package.json", "README.md", "README.ru.md", "GUIDE.md", "CHANGELOG.md", "CONTRIBUTING.md", "LICENSE", "THIRD_PARTY_NOTICES.md", "FSD_DATA_SOURCES.md", "neutron_navigator", "dist", "bin", "vendor"):
     src = root / name
     if src.is_dir(): shutil.copytree(src, stage / name, ignore=shutil.ignore_patterns("__pycache__", "*.pyc", "*.map"))
     elif src.exists(): shutil.copy2(src, stage / name)

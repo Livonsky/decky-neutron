@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.1
+
+- Follow journal session dates and part numbers, and avoid restoring fuel from another ship.
+- Keep refuelling reminders at the current system and label upcoming fuel stops separately.
+- Validate saved and downloaded waypoints and cancel stale clipboard requests.
+- Preserve the current system when editing a manual origin. Improve suggestion selection and cancellation.
+- Show connection loss, retry and copy feedback in the compact panel. Use Decky controls for settings and waypoint selection.
+
 ## 0.2.0
 
 - Suggest systems from Spansh for the destination and manual origin.
