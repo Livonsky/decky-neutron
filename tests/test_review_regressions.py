@@ -208,6 +208,18 @@ class TransportRegressionTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual([j['boosted'] for j in jumps], [True, False])
         self.assertNotIn('boosted', raw[1])
 
+    async def test_unexpected_precharged_route_is_rejected(self):
+        client = SpanshClient(poll_interval=0)
+        client._json = AsyncMock(side_effect=[
+            (202, {"job": "test"}),
+            (200, {"state": "completed", "status": "ok",
+                   "parameters": {"is_supercharged": True},
+                   "result": {"jumps": [{"name": "Sol"}, {"name": "Maia"}]}}),
+        ])
+        with patch.object(client, "form_data", return_value=b"is_supercharged=0"):
+            with self.assertRaisesRegex(SpanshError, "pre-charged"):
+                await client.calculate("Sol", "Maia", {"signature": "test"}, True)
+
     async def test_polling_http_error_stops_immediately(self):
         client = SpanshClient(poll_interval=0)
         client._json = AsyncMock(side_effect=[(202, {'job': 'job'}), (404, {'error': 'Job expired'})])

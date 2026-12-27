@@ -3,6 +3,7 @@ import json
 import os
 import tempfile
 import unittest
+from urllib.parse import parse_qs
 
 from neutron_navigator.journal import JournalMonitor, discover_journal_dirs, read_historical
 from neutron_navigator.settings import StateStore
@@ -72,6 +73,18 @@ class ShipTests(unittest.TestCase):
 
 
 class SpanshTests(unittest.IsolatedAsyncioTestCase):
+    def test_spansh_uses_numeric_switches_and_starts_uncharged(self):
+        ship = parse_ship(loadout())
+        for neutron in (True, False):
+            with self.subTest(neutron=neutron):
+                data = SpanshClient.form_data("Sol", "Colonia", ship, neutron)
+                params = parse_qs(data.decode())
+                self.assertEqual(params["is_supercharged"], ["0"])
+                self.assertEqual(params["use_supercharge"], ["1" if neutron else "0"])
+                self.assertEqual(params["use_injections"], ["0"])
+                self.assertEqual(params["exclude_secondary"], ["0"])
+                self.assertEqual(params["refuel_every_scoopable"], ["1"])
+
     def test_confirmed_sol_colonia_shape_and_neutron_range(self):
         systems = [{"name":"Sol"}] + [{"name":f"Waypoint {i}", "distance":557.51 if i == 1 else 70} for i in range(1, 48)] + [{"name":"Colonia", "distance":48}]
         stops = SpanshClient.waypoint_list(systems, "Sol")

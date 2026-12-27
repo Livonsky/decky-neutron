@@ -4,17 +4,21 @@
 
 Plot neutron routes in **Elite Dangerous** with [Spansh](https://spansh.co.uk/). After each jump, Decky Neutron **automatically copies the next system to your clipboard**, even with the panel closed. Just paste it into the galaxy map.
 
-[**Download v0.2.1 (ZIP)**](https://github.com/Livonsky/decky-neutron/releases/download/v0.2.1/DeckyNeutron-v0.2.1.zip) · [All releases](https://github.com/Livonsky/decky-neutron/releases) · [What's new](CHANGELOG.md)
+[**Download v0.2.2 (ZIP)**](https://github.com/Livonsky/decky-neutron/releases/download/v0.2.2/DeckyNeutron-v0.2.2.zip) · [All releases](https://github.com/Livonsky/decky-neutron/releases) · [What's new](CHANGELOG.md)
 
 ## Install on Steam Deck
 
 You’ll need SteamOS, [Decky Loader](https://decky.xyz/) and Elite Dangerous.
 
+**DeckyHub:** Find [Decky Neutron](https://deckyhub.com/plugins/decky-neutron.html) under **Utilities**. If DeckyHub can’t verify an older installation, install the ZIP manually once. Recalculate any saved route after upgrading from 0.2.1 or earlier.
+
+**Install from ZIP**
+
 1. In Desktop Mode, download the ZIP above to **Downloads**. Leave it zipped.
 2. Return to Gaming Mode, press **…** and open **Decky** (the plug icon).
 3. Open **Settings** (the gear icon) → **General** and enable **Developer mode**.
 4. Open **Developer** → **Install Plugin from ZIP File** → **Browse**.
-5. Accept the third-party plugin prompt, select `DeckyNeutron-v0.2.1.zip` in **Downloads** and finish the installation.
+5. Accept the third-party plugin prompt, select `DeckyNeutron-v0.2.2.zip` in **Downloads** and finish the installation.
 
 ## Fly your first route
 

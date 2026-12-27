@@ -1,6 +1,7 @@
 {
   "name": "decky-neutron",
-  "version": "0.2.1",
+  "version": "0.2.2",
+  "repository": "https://github.com/Livonsky/decky-neutron",
   "private": true,
   "type": "module",
   "scripts": {

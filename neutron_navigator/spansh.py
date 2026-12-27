@@ -154,14 +154,16 @@ class SpanshClient:
             raise SpanshError("Unsupported routing algorithm.")
         if not 0 <= fuel_reserve < ship["tank_size"]:
             raise SpanshError("Fuel reserve must be smaller than your main tank. Check Advanced settings.")
+        # Spansh treats the nonempty string "false" as true in form data.
+        # Its Galaxy Plotter accepts 0/1 for these switches.
         values = {
             "source": origin.strip(), "destination": destination.strip(), "base_mass": ship["base_mass"],
             "cargo": ship.get("cargo", 0), "tank_size": ship["tank_size"], "internal_tank_size": ship["internal_tank_size"],
             "fuel_power": ship["fuel_power"], "fuel_multiplier": ship["fuel_multiplier"],
             "max_fuel_per_jump": ship["max_fuel_per_jump"], "optimal_mass": ship["optimal_mass"],
             "range_boost": ship.get("range_boost", 0), "supercharge_multiplier": ship.get("neutron_multiplier", 4) if neutron else 1,
-            "injection_multiplier": 1.0, "use_supercharge": "true" if neutron else "false", "is_supercharged": "false",
-            "use_injections": "false", "exclude_secondary": "false", "refuel_every_scoopable": "true",
+            "injection_multiplier": 1.0, "use_supercharge": int(neutron), "is_supercharged": 0,
+            "use_injections": 0, "exclude_secondary": 0, "refuel_every_scoopable": 1,
             "reserve_size": fuel_reserve, "algorithm": algorithm, "max_time": 60,
         }
         return urllib.parse.urlencode(values).encode()
@@ -187,6 +189,11 @@ class SpanshClient:
                 state = str(result.get("state", "")).lower()
                 api_status = str(result.get("status", "")).lower()
                 if state == "completed" and api_status == "ok":
+                    # Only reject an explicit contradiction. Older responses
+                    # may omit the parameters entirely.
+                    params = result.get("parameters")
+                    if isinstance(params, dict) and params.get("is_supercharged") in (True, "1", "true"):
+                        raise SpanshError("Spansh assumed a pre-charged FSD. Please recalculate the route.")
                     route = result.get("result")
                     jumps = route.get("jumps") if isinstance(route, dict) else None
                     if not isinstance(jumps, list) or not jumps:

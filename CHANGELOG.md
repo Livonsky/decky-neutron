@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.2
+
+- Fix the first jump on routes starting with an uncharged FSD. Spansh now receives numeric switches for supercharging, injections, secondary stars and refuelling.
+- Include the GitHub repository in the release ZIP so DeckyHub can identify installed copies.
+
+Recalculate routes saved before this update. If DeckyHub cannot verify the old installation, install the 0.2.2 ZIP manually once.
+
 ## 0.2.1
 
 - Follow journal session dates and part numbers, and avoid restoring fuel from another ship.

@@ -4,17 +4,21 @@
 
 Прокладывайте маршруты через нейтронные звёзды в **Elite Dangerous** с помощью [Spansh](https://spansh.co.uk/). После каждого прыжка Decky Neutron **автоматически копирует название следующей системы в буфер обмена**, даже когда панель закрыта. Остаётся вставить его в поиск на карте галактики.
 
-[**Скачать 0.2.1 (ZIP)**](https://github.com/Livonsky/decky-neutron/releases/download/v0.2.1/DeckyNeutron-v0.2.1.zip) · [Все версии](https://github.com/Livonsky/decky-neutron/releases) · [Что нового](CHANGELOG.md)
+[**Скачать 0.2.2 (ZIP)**](https://github.com/Livonsky/decky-neutron/releases/download/v0.2.2/DeckyNeutron-v0.2.2.zip) · [Все версии](https://github.com/Livonsky/decky-neutron/releases) · [Что нового](CHANGELOG.md)
 
 ## Установка на Steam Deck
 
 Понадобятся SteamOS, [Decky Loader](https://decky.xyz/) и Elite Dangerous.
 
+**DeckyHub** — найдите [Decky Neutron](https://deckyhub.com/plugins/decky-neutron.html) в разделе **Utilities**. Если DeckyHub не распознаёт старую версию, один раз установите ZIP вручную. После обновления с 0.2.1 или более ранней версии пересчитайте сохранённый маршрут.
+
+**Установка из ZIP**
+
 1. В режиме рабочего стола скачайте ZIP по ссылке выше в папку **Downloads**. Распаковывать архив не нужно.
 2. Вернитесь в игровой режим, нажмите **…** и откройте **Decky** (значок вилки).
 3. Откройте **Settings** (шестерёнка) → **General** и включите **Developer mode**.
 4. Перейдите в **Developer** → **Install Plugin from ZIP File** → **Browse**.
-5. Подтвердите установку стороннего плагина, выберите `DeckyNeutron-v0.2.1.zip` в папке **Downloads** и завершите установку.
+5. Подтвердите установку стороннего плагина, выберите `DeckyNeutron-v0.2.2.zip` в папке **Downloads** и завершите установку.
 
 ## Первый маршрут
 
