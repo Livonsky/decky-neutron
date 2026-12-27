@@ -2,47 +2,67 @@
 
 ## 0.2.2
 
-- Fix the first jump on routes starting with an uncharged FSD. Spansh now receives numeric switches for supercharging, injections, secondary stars and refuelling.
-- Include the GitHub repository in the release ZIP so DeckyHub can identify installed copies.
+### Route planning
+- Spansh now starts with an uncharged FSD and still uses neutron boosts along the route.
+- Fixed an unreachable first jump from ordinary systems. On the same test ship, the first leg from Sol toward Colonia dropped from 269.23 ly to 60.92 ly.
+- Fixed two other settings that Spansh was reading as enabled. Routes no longer request FSD injections or exclude secondary stars.
 
-Recalculate routes saved before this update. If DeckyHub cannot verify the old installation, install the 0.2.2 ZIP manually once.
+### DeckyHub
+- DeckyHub can now match an installed copy to Livonsky/decky-neutron and check for updates.
 
 ## 0.2.1
 
-- Follow journal session dates and part numbers, and avoid restoring fuel from another ship.
-- Keep refuelling reminders at the current system and label upcoming fuel stops separately.
-- Validate saved and downloaded waypoints and cancel stale clipboard requests.
-- Preserve the current system when editing a manual origin. Improve suggestion selection and cancellation.
-- Show connection loss, retry and copy feedback in the compact panel. Use Decky controls for settings and waypoint selection.
+### Navigation
+- Fuel stops now show **Refuel on arrival** before the jump. Once you arrive, the reminder stays under **Current system** until you refuel or leave.
+- The plugin follows the active journal even when an older log is copied into the same folder.
+
+### Interface
+- **Current system** stays visible while you edit a manual **Origin**.
+- The waypoint card confirms a successful copy. If the connection drops, it dims and a **Retry** button appears.
+- Waypoint selection and settings use Decky’s controller-friendly controls.
+
+### Fixes
+- Cancelling a system suggestion no longer saves an incomplete origin.
+- Switching ships no longer carries over the previous ship’s fuel reading.
+- Changing waypoints or disabling automatic copying cancels pending automatic clipboard requests.
+- Invalid waypoint distances no longer break the panel.
 
 ## 0.2.0
 
-- Suggest systems from Spansh for the destination and manual origin.
-- Add optional silent waypoint, refuelling and arrival notifications.
-- Add six routing algorithms and a separate fuel reserve under Advanced routing. Defaults are Beam and 0 t.
-- Read recent journal records at startup and follow changes to the active journal.
-- Reject outdated calculations after origin, ship or cargo changes. Track booster changes on new routes.
-- Avoid resending unchanged routes and reporting clipboard timeouts as successful copies.
-- Add Clear route in settings and hide the waypoint selector after arrival.
+### Route planning
+- Added six routing algorithms and a configurable fuel reserve. The defaults are **Beam** and **0 t**.
+- Startup reads recent journal entries, then tracks changes to the active file.
 
-Routes saved by older versions may show a ship change warning until you recalculate.
+### Interface
+- Spansh suggests system names after three characters in **Origin** and **Destination system**.
+- Optional silent notifications show the next waypoint, fuel stops and arrival.
+- Added **Clear route** and hid the waypoint selector after the final jump.
+
+### Fixes
+- Calculations are discarded if the origin, ship or cargo changes while plotting.
+- A clipboard timeout no longer counts as a successful copy.
 
 ## 0.1.4
 
-- Fix the “Unknown algorithm default” error when calculating a route by using the Spansh Galaxy Plotter’s current default algorithm, `beam`.
+### Route calculation
+- Fixed the **Unknown algorithm default** error when pressing **Calculate**. Spansh now receives **Beam** as the routing algorithm.
 
-## 0.1.3 — 2026-10-21
+## 0.1.3
 
-- Rename the plugin and its interface to Decky Neutron.
-- Keep the internal installation directory to preserve settings and saved routes.
-- Include the updated installation guide in the release archive.
+### Interface
+- Renamed **Neutron Navigator** to **Decky Neutron** in Decky Loader and the plugin panel.
+- Kept the existing installation folder so saved routes and settings survive the rename.
 
-## 0.1.2 — 2026-10-21
+## 0.1.2
 
-- Restore the compact interface used before the 0.1.1 redesign.
-- Keep the routing, clipboard and journal fixes introduced in 0.1.1.
-- Use the corrected neutron-boost flag in the waypoint label.
-- Guard route calculation from repeated Enter-key submissions.
+### Navigation
+- Plot neutron routes with Spansh and automatically copy the next system after each jump.
+- Track your current system, ship and route progress from the game journal.
+
+### Interface and fixes
+- Restored the compact panel with a tappable **Next waypoint** card.
+- The neutron boost label now uses the departure system.
+- Pressing Enter repeatedly no longer starts duplicate calculations.
 
 ## 0.1.1 — 2026-10-21
 
