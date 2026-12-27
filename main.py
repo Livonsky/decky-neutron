@@ -43,6 +43,9 @@ class Plugin:
     async def copy_waypoint(self):
         return await self.navigator.copy_waypoint()
 
+    async def claim_clipboard(self, request_id: int):
+        return self.navigator.claim_clipboard(request_id)
+
     async def report_clipboard_result(self, request_id: int, ok: bool, message: str = ""):
         return self.navigator.report_clipboard_result(request_id, ok, message)
 

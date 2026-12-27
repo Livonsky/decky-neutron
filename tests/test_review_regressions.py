@@ -1,4 +1,5 @@
 import asyncio
+import json
 import tempfile
 import unittest
 from pathlib import Path
@@ -7,8 +8,40 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 from neutron_navigator.app import Navigator
 from neutron_navigator.clipboard import ClipboardService
+from neutron_navigator.journal import JournalMonitor, read_historical
 from neutron_navigator.spansh import SpanshClient, SpanshError
 from tests.test_core import loadout
+
+
+class JournalRegressionTests(unittest.TestCase):
+    def test_old_copy_rotation_and_active_file_removal(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            first = root / "Journal.2026-10-21T115000.09.log"
+            second = root / "Journal.2026-10-21T115000.10.log"
+
+            def append(path, name, stamp):
+                with path.open("a") as stream:
+                    stream.write(json.dumps({"event": "FSDJump", "StarSystem": name, "timestamp": stamp}) + "\n")
+
+            received = []
+            monitor = JournalMonitor(directory, lambda e: received.append(e["StarSystem"]))
+            append(first, "A", "1")
+            monitor.snapshot()
+            append(root / "Journal.251221120000.01.log", "Old", "0")
+            monitor.directory_stamp = None
+            monitor._poll_once()
+            append(first, "B", "2")
+            monitor._poll_once()
+            append(second, "C", "3")
+            monitor._rescan_at = 0
+            monitor._poll_once()
+            second.unlink()
+            monitor.directory_stamp = None
+            monitor._poll_once()
+            append(first, "D", "4")
+            monitor._poll_once()
+            self.assertEqual(received, ["B", "C", "D"])
 
 
 class RouteRegressionTests(unittest.IsolatedAsyncioTestCase):
@@ -24,6 +57,78 @@ class RouteRegressionTests(unittest.IsolatedAsyncioTestCase):
         self.nav.current_system = {'name': 'A'}
         self.nav.store.state['route'] = {'source': 'A', 'destination': 'D', 'jumps': [
             {'name': 'B', 'id64': 2}, {'name': 'C', 'id64': 3}, {'name': 'D', 'id64': 4}]}
+
+    def test_fuel_recovery_requires_same_ship(self):
+        directory = self.temp.name
+        for old_ship, expected in [(3, None), (4, 7.5)]:
+            with self.subTest(old_ship=old_ship):
+                events = [
+                    {"event": "LoadGame", "ShipID": old_ship, "FuelLevel": 3},
+                    {"event": "Location", "StarSystem": "A"},
+                    {"event": "FuelScoop", "Total": 7.5},
+                    loadout(),
+                ]
+                Path(directory, "Journal.01.log").write_text("".join(json.dumps(e) + "\n" for e in events))
+                for event in read_historical(directory):
+                    self.nav._handle_event(event, historical=True)
+                self.assertEqual(self.nav.current_system["name"], "A")
+                self.assertEqual(self.nav.get_state()["ship"]["current_fuel"], expected)
+
+    async def test_disable_auto_copy_while_provider_is_busy(self):
+        self.nav.store.settings["auto_copy"] = True
+        started, release = asyncio.Event(), asyncio.Event()
+
+        async def slow_copy(name):
+            started.set()
+            await release.wait()
+            return False, "unavailable"
+
+        self.nav.clipboard.copy = slow_copy
+        task = asyncio.create_task(self.nav.select_waypoint(1))
+        await asyncio.wait_for(started.wait(), 1)
+        await self.nav.update_settings({"auto_copy": False})
+        await self.nav.update_settings({"auto_copy": True})
+        release.set()
+        await task
+        self.assertIsNone(self.nav.get_state()["clipboard_request"])
+
+    async def test_browser_copy_one_claim_only_and_invalid_text_rejected(self):
+        self.nav.clipboard.copy = AsyncMock(return_value=(False, "unavailable"))
+        request = (await self.nav.copy_waypoint())["request"]
+        self.assertEqual(self.nav.claim_clipboard(request["id"]), "B")
+        self.assertIsNone(self.nav.claim_clipboard(request["id"]))
+        self.nav.report_clipboard_result(request["id"], True)
+        self.assertTrue(self.nav.get_state()["copied"])
+        self.nav.store.state["route"]["jumps"][0]["name"] = "Sol\nInjected"
+        self.assertFalse((await self.nav.copy_waypoint())["ok"])
+        self.nav.clipboard.copy.assert_awaited_once()
+        self.assertIsNone(self.nav.get_state()["clipboard_request"])
+        self.nav.store._validate()
+        self.assertIsNone(self.nav.get_state()["route"])
+
+    async def test_refuel_reminder_tracks_arrival_even_without_notifications(self):
+        self.nav.store.state["route"]["jumps"][0]["must_refuel"] = True
+        self.nav._handle_event({"event": "FSDJump", "StarSystem": "B"})
+        self.assertEqual(self.nav.get_state()["refuel_at"], "B")
+        self.assertEqual(self.nav.get_state()["next_jump"]["name"], "C")
+        self.nav.store.load()
+        self.assertEqual(self.nav.get_state()["refuel_at"], "B")
+        self.nav._handle_event({"event": "FuelScoop", "Total": 15})
+        self.assertIsNone(self.nav.get_state()["refuel_at"])
+        self.nav.store.state["route"]["jumps"][1]["must_refuel"] = True
+        self.nav._handle_event({"event": "FSDJump", "StarSystem": "C"})
+        self.assertEqual(self.nav.get_state()["refuel_at"], "C")
+        self.nav._handle_event({"event": "FSDJump", "StarSystem": "X"})
+        self.assertIsNone(self.nav.get_state()["refuel_at"])
+
+    def test_saved_distances_are_safe_to_format(self):
+        jumps = self.nav.store.state["route"]["jumps"]
+        for jump, value in zip(jumps, ["20.25", "NaN", {}]):
+            jump["distance"] = value
+        self.nav.store._validate()
+        self.assertEqual(jumps[0]["distance"], 20.25)
+        self.assertNotIn("distance", jumps[1])
+        self.assertNotIn("distance", jumps[2])
 
     def test_skipping_waypoints_and_conflicting_addresses(self):
         self.assertFalse(self.nav._advance_if_current_waypoint({'name': 'D', 'address': 99}))

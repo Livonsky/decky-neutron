@@ -5,6 +5,7 @@ import glob
 import json
 import os
 import re
+import time
 from dataclasses import dataclass
 from typing import Callable, Iterable
 
@@ -54,14 +55,24 @@ def discover_journal_dirs(home: str | None = None, extra_libraries: Iterable[str
     return result
 
 
+def _session_key(path: str) -> tuple[str, int]:
+    # Elite uses both Journal.YYMMDDhhmmss.NN and Journal.YYYY-MM-DDThhmmss.NN.
+    # Copying an archive changes mtime but not its session date or part number.
+    match = re.fullmatch(r"Journal\.(\d{4}-\d{2}-\d{2}T\d{6}|\d{12})\.(\d+)\.log",
+                         os.path.basename(path))
+    if match:
+        stamp, part = match.groups()
+        return ("20" + stamp if len(stamp) == 12 else re.sub(r"\D", "", stamp), int(part))
+    return ("", 0)
+
+
 def _ordered(paths: Iterable[str]) -> list[str]:
-    files = []
-    for path in paths:
-        try:
-            files.append((os.stat(path).st_mtime_ns, path))
-        except OSError:
-            continue
-    return [path for _, path in sorted(files)]
+    return sorted(paths, key=lambda path: (_session_key(path), path))
+
+
+def _timestamp(event: dict) -> str:
+    stamp = event.get("timestamp")
+    return stamp if isinstance(stamp, str) else ""
 
 
 def _paths(directory: str) -> set[str]:
@@ -72,12 +83,8 @@ def journal_files(directory: str) -> list[str]:
     return _ordered(_paths(directory))
 
 
-def latest_mtime(directory: str) -> int:
-    files = journal_files(directory)
-    try:
-        return os.stat(files[-1]).st_mtime_ns if files else -1
-    except OSError:
-        return -1
+def latest_session(directory: str) -> tuple[str, int]:
+    return max(map(_session_key, _paths(directory)), default=("", -1))
 
 
 @dataclass
@@ -112,10 +119,21 @@ def _record(raw: bytes) -> dict | None:
 
 
 def read_historical(directory: str, files: list[str] | None = None, cursor: Cursor | None = None) -> list[dict]:
-    events = []
-    found = set()
-    # A session normally has LoadGame near the start of its first file.
-    # Limit fallback for damaged journals and directories full of empty logs.
+    # The list is newest first. Preserve event order, including refuelling
+    # relative to arrival. A ship boundary makes earlier fuel readings unsafe.
+    events: list[dict] = []
+    found: set[str] = set()
+    ship_id = None
+    boundary = False
+    pending: dict | None = None
+
+    def finish() -> list[dict]:
+        if pending is not None:
+            pending.pop("FuelLevel", None)
+            if pending.get("event") in ("FuelScoop", "RefuelAll"):
+                events.remove(pending)
+        return events[::-1]
+
     recent = files if files is not None else journal_files(directory)
     for path in reversed(recent[-8:]):
         try:
@@ -133,42 +151,70 @@ def read_historical(directory: str, files: list[str] | None = None, cursor: Curs
                     if not event:
                         continue
                     kind = event.get("event")
+                    if kind in ("ShipyardSwap", "ShipyardNew", "ShipyardBuy"):
+                        boundary = True
+                    if kind in ("LoadGame", "Loadout") and "ship" in found:
+                        if ship_id is None or event.get("ShipID") != ship_id:
+                            boundary = True
+                        if pending and not boundary:
+                            found.add("fuel")
+                            pending = None
                     if kind == "LoadGame":
+                        if boundary:
+                            event.pop("FuelLevel", None)
                         events.append(event)
-                        return events[::-1]
+                        return finish()
                     keys = set()
-                    if kind == "Loadout":
+                    if kind == "Loadout" and "ship" not in found and not boundary:
+                        ship_id = event.get("ShipID")
                         keys.add("ship")
-                    if kind == "Cargo" and event.get("Vessel", "Ship") == "Ship":
+                    if kind == "Cargo" and event.get("Vessel", "Ship") == "Ship" and not boundary:
                         keys.add("cargo")
                     if kind in ("Location", "FSDJump", "CarrierJump") and event.get("StarSystem"):
                         keys.add("location")
-                    if kind in ("FuelScoop", "RefuelAll") or (kind in ("FSDJump", "CarrierJump", "Location", "Loadout") and "FuelLevel" in event):
-                        keys.add("fuel")
+                    if kind == "RefuelPartial" and "location" not in found and not boundary:
+                        keys.add("refuel")
+                    reading = kind in ("FuelScoop", "RefuelAll") or (
+                        kind in ("FSDJump", "CarrierJump", "Location", "Loadout") and "FuelLevel" in event)
+                    if reading:
+                        if boundary or "fuel" in found or pending is not None:
+                            event.pop("FuelLevel", None)
+                        elif "ship" in found and kind != "Loadout":
+                            pending = event
+                            keys.add("pending")
+                        else:
+                            keys.add("fuel")
                     if keys - found:
                         events.append(event)
                         found.update(keys)
-                    if len(found) == 4:
-                        return events[::-1]
+                    if "location" in found and (boundary or {"ship", "cargo", "fuel"} <= found):
+                        return finish()
         except OSError:
             continue
-    return events[::-1]
+    return finish()
 
 
 class JournalMonitor:
     def __init__(self, directory: str, on_event: Callable[[dict], None], poll_seconds: float = 1.5):
         self.directory, self.on_event, self.poll_seconds = directory, on_event, poll_seconds
         self.active: Cursor | None = None
-        self.known: set[str] = set()
+        self._last_stamp = ""
+        self._rescan_at = 0.0
+        self._previous: Cursor | None = None
+        self._highest: tuple[tuple[str, int], str] | None = None
         self.directory_stamp = None
         self.running = False
 
     def snapshot(self) -> list[dict]:
         self.directory_stamp = os.stat(self.directory).st_mtime_ns
         files = journal_files(self.directory)
-        self.known = set(files)
         self.active = Cursor(files[-1]) if files else None
-        return read_historical(self.directory, files, self.active)
+        if self.active:
+            self._highest = (_session_key(self.active.path), self.active.path)
+        history = read_historical(self.directory, files, self.active)
+        self._last_stamp = max(map(_timestamp, history), default="")
+        self._rescan_at = time.monotonic() + 30
+        return history
 
     def _tail(self, cursor: Cursor) -> None:
         try:
@@ -193,6 +239,10 @@ class JournalMonitor:
         for raw in lines:
             event = _record(raw)
             if event:
+                stamp = _timestamp(event)
+                if stamp and stamp < self._last_stamp:
+                    continue
+                self._last_stamp = stamp or self._last_stamp
                 self.on_event(event)
 
     def _poll_once(self) -> None:
@@ -203,21 +253,40 @@ class JournalMonitor:
             return
         if self.active:
             self._tail(self.active)
-        if stamp == self.directory_stamp:
+        now = time.monotonic()
+        if stamp == self.directory_stamp and now < self._rescan_at:
             return
-        files = _paths(self.directory)
-        for path in _ordered(files - self.known):
-            try:
-                if self.active and self.active.path in files and os.stat(path).st_mtime_ns < self.active.modified:
-                    continue
-            except OSError:
+        self._rescan_at = now + 30
+        self.directory_stamp = stamp
+        files = journal_files(self.directory)
+        if not files:
+            if self.active:
+                self._previous = self.active
+            self.active = None
+            return
+        # Only follow later sessions or parts. Never replay a restored log
+        # just because the previous active file was deleted.
+        current = self.active
+        if current and current.path not in files:
+            self.active = None
+        for path in files:
+            key = (_session_key(path), path)
+            if self._highest and key <= self._highest:
                 continue
+            if not _session_key(path)[0] and _session_key(files[-1])[0]:
+                continue
+            self._highest = key
+            self._previous = self.active
             self.active = Cursor(path)
             self._tail(self.active)
-        self.known = files
-        if self.active and self.active.path not in self.known:
-            self.active = None
-        self.directory_stamp = stamp
+        if self.active is None or self.active.path != files[-1]:
+            path = files[-1]
+            if self._previous and self._previous.path == path:
+                self.active, self._previous = self._previous, self.active
+                self._tail(self.active)
+            else:
+                self.active = Cursor(path)
+                read_historical(self.directory, [path], self.active)
 
     async def run(self) -> None:
         self.running = True

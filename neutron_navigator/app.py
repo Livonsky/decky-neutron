@@ -7,10 +7,11 @@ import time
 from typing import Any
 
 from .clipboard import ClipboardService
-from .journal import JournalMonitor, discover_journal_dirs, latest_mtime
+from .journal import JournalMonitor, discover_journal_dirs, latest_session
 from .settings import DEFAULTS, StateStore
 from .ship import ShipDataError, parse_ship
 from .spansh import SpanshClient, SpanshError
+from .waypoints import valid_name
 
 
 def _norm(name: str) -> str:
@@ -26,9 +27,15 @@ class Navigator:
         self.client = SpanshClient()
         self.clipboard = ClipboardService(user_home=getattr(decky_api, "DECKY_USER_HOME", None))
         self._copy_lock = asyncio.Lock()
+        self._auto_generation = 0
+        self._waypoint_generation = 0
+        self._copy_success_until = 0.0
+        self._refuelled = False
+        self._fuel_ship_id = None
         self._discovery_lock = asyncio.Lock()
         self._background: set[asyncio.Task] = set()
         self._fuel = None
+        self._full_tank = False
         self._calculating = False
         self.monitor: JournalMonitor | None = None
         self.monitor_task: asyncio.Task | None = None
@@ -40,8 +47,9 @@ class Navigator:
         self.route_status = "idle"
         self.error = ""
         self.clipboard_message = ""
-        self.clipboard_request_id = 0
+        self.clipboard_request_id = time.time_ns() // 1000
         self.clipboard_request: dict | None = None
+        self._fallback_until = 0.0
         self.route_stale = False
         self.deviation = False
         self.processed_jump_ids: set[str] = set()
@@ -74,7 +82,7 @@ class Navigator:
         async with self._discovery_lock:
             home = getattr(self.decky, "DECKY_USER_HOME", os.path.expanduser("~"))
             dirs = await asyncio.to_thread(discover_journal_dirs, home=home, override=self.store.settings["journal_path"])
-            directory = dirs[0] if len(dirs) == 1 else await asyncio.to_thread(max, dirs, key=latest_mtime, default="")
+            directory = dirs[0] if len(dirs) == 1 else await asyncio.to_thread(max, dirs, key=latest_session, default="")
             loop = asyncio.get_running_loop()
 
             def deliver(event: dict) -> None:
@@ -93,6 +101,9 @@ class Navigator:
             self.monitor = None
             self.monitor_task = None
             self.current_system = self.loadout = self._fuel = None
+            self._fuel_ship_id = None
+            self._full_tank = False
+            self._refuelled = False
             self.route_stale = self.deviation = False
             self.cargo_tonnes = 0.0
             self.processed_jump_ids.clear()
@@ -103,22 +114,46 @@ class Navigator:
             for event in history:
                 self._handle_event(event, historical=True)
             self._advance_if_current_waypoint()
+            if self._refuelled or not self.current_system or self.store.state.get("refuel_at") != self.current_system["name"]:
+                self._clear_refuel()
             self.monitor = monitor
             self.monitor_task = asyncio.create_task(monitor.run())
 
     def _set_fuel(self, level) -> None:
+        self._full_tank = False
         self._fuel = level
         if self.loadout:
             self.loadout["FuelLevel"] = level
 
+    def _clear_refuel(self) -> None:
+        if self.store.state.pop("refuel_at", None):
+            self.store.save()
+
+    def _reset_copy(self) -> None:
+        self._waypoint_generation += 1
+        self.clipboard_request = None
+        self.clipboard_message = ""
+        self._copy_success_until = 0.0
+
     def _handle_event(self, event: dict, historical: bool = False) -> None:
         kind = event.get("event")
-        if kind == "Loadout":
-            if self.loadout and self.loadout.get("ShipID") != event.get("ShipID"):
+        if kind in ("ShipyardSwap", "ShipyardNew", "ShipyardBuy"):
+            self._full_tank = False
+            self._fuel = self._fuel_ship_id = self.loadout = None
+            if not historical:
+                self._clear_refuel()
+        elif kind == "Loadout":
+            if ((self._fuel_ship_id is not None and self._fuel_ship_id != event.get("ShipID"))
+                    or (self.loadout and self.loadout.get("ShipID") != event.get("ShipID"))):
                 self._fuel = None
+                self._full_tank = False
+            self._fuel_ship_id = event.get("ShipID")
             self.loadout = dict(event)
             if event.get("FuelLevel") is not None:
-                self._fuel = event["FuelLevel"]
+                self._set_fuel(event["FuelLevel"])
+            elif self._full_tank:
+                capacity = event.get("FuelCapacity", {})
+                self._set_fuel(capacity.get("Main") if isinstance(capacity, dict) else capacity)
             elif self._fuel is not None:
                 self.loadout["FuelLevel"] = self._fuel
             if self.store.state.get("route"):
@@ -128,6 +163,10 @@ class Navigator:
                 except ShipDataError:
                     self.route_stale = True
         elif kind in ("Location", "FSDJump", "CarrierJump") and event.get("StarSystem"):
+            if not self.current_system or self.current_system["name"] != event["StarSystem"]:
+                self._refuelled = False
+            if not historical and self.store.state.get("refuel_at") != event["StarSystem"]:
+                self._clear_refuel()
             self.current_system = {"name": str(event["StarSystem"]), "address": event.get("SystemAddress"), "timestamp": event.get("timestamp")}
             self.store.state["last_location"] = self.current_system
             if kind in ("FSDJump", "CarrierJump"):
@@ -147,13 +186,24 @@ class Navigator:
                 except ShipDataError: self.route_stale = True
         elif kind == "LoadGame":
             self.current_system = self.loadout = None
+            self._refuelled = False
             self.cargo_tonnes = 0.0
-            self._fuel = event.get("FuelLevel")
+            self._set_fuel(event.get("FuelLevel"))
+            self._fuel_ship_id = event.get("ShipID")
         elif kind == "FuelScoop" and event.get("Total") is not None:
             self._set_fuel(event["Total"])
+        elif kind == "RefuelPartial" and isinstance(self._fuel, (int, float)) and isinstance(event.get("Amount"), (int, float)):
+            self._set_fuel(self._fuel + event["Amount"])
+        elif kind == "RefuelAll" and not self.loadout:
+            self._full_tank = True
         elif kind == "RefuelAll" and self.loadout:
             capacity = self.loadout.get("FuelCapacity", {})
             self._set_fuel(capacity.get("Main", 0) if isinstance(capacity, dict) else capacity)
+
+        if kind in ("FuelScoop", "RefuelAll", "RefuelPartial"):
+            self._refuelled = True
+            if not historical:
+                self._clear_refuel()
 
     def _advance_if_expected(self, event: dict) -> None:
         event_id = self._jump_id(event)
@@ -196,32 +246,36 @@ class Navigator:
         if matched is None:
             return False
         index = matched + 1
-        self.clipboard_request = None
+        self._reset_copy()
         self.store.state["waypoint_index"] = index
         self.deviation = False
-        self.clipboard_message = ""
+        if index < len(jumps) and jumps[matched].get("must_refuel") and not self._refuelled:
+            self.store.state["refuel_at"] = current.get("StarSystem", current.get("name"))
+        else:
+            self.store.state.pop("refuel_at", None)
         notify = bool(location and self.store.settings["jump_notifications"])
         copy = index < len(jumps) and self.store.settings["auto_copy"]
         if copy or notify:
-            task = asyncio.create_task(self._on_arrival(route, index, copy, notify))
+            task = asyncio.create_task(self._on_arrival(route, index, copy, notify, self._auto_generation, self._waypoint_generation))
             self._background.add(task)
             task.add_done_callback(self._background.discard)
         self.store.save()
         return True
 
-    async def _on_arrival(self, route: dict, index: int, copy: bool, notify: bool) -> None:
+    async def _on_arrival(self, route: dict, index: int, copy: bool, notify: bool,
+                          auto_generation: int, waypoint_generation: int) -> None:
         jumps = route["jumps"]
         try:
-            if self.store.state["route"] is not route or self.store.state["waypoint_index"] != index:
+            if waypoint_generation != self._waypoint_generation or self.store.state["route"] is not route:
                 return
-            if copy and self.store.settings["auto_copy"]:
-                await self._copy(jumps[index]["name"], frontend_fallback=True)
+            if copy and self.store.settings["auto_copy"] and auto_generation == self._auto_generation:
+                await self._copy(jumps[index]["name"], automatic=True)
             if (notify and self.store.settings["jump_notifications"] and
-                    self.store.state["route"] is route and self.store.state["waypoint_index"] == index):
+                    self.store.state["route"] is route and waypoint_generation == self._waypoint_generation):
                 await self.decky.emit("jump_arrival", {
                     "next": jumps[index]["name"] if index < len(jumps) else None,
                     "arrived": jumps[index - 1]["name"], "completed": index, "total": len(jumps),
-                    "refuel": bool(jumps[index - 1].get("must_refuel")),
+                    "refuel": bool(self.store.state.get("refuel_at")),
                 })
         except Exception:
             logging.getLogger(__name__).exception("Waypoint update failed")
@@ -236,6 +290,8 @@ class Navigator:
         return parse_ship(self.loadout, self.cargo_tonnes)
 
     def get_state(self, known_revision: str = "") -> dict:
+        if self.clipboard_request and time.monotonic() >= self._fallback_until:
+            self.clipboard_request = None
         route = self.store.state.get("route")
         if route is not self._cached_route:
             self._cached_route = route
@@ -260,15 +316,23 @@ class Navigator:
             "route_error": self.error, "route_stale": self.route_stale, "deviation": self.deviation,
             "waypoint_index": index, "next_jump": next_jump, "clipboard_message": self.clipboard_message,
             "clipboard_request": self.clipboard_request,
+            "clipboard_error": self.clipboard_message if not self._copy_success_until and not self.clipboard_request else "",
+            "copied": time.monotonic() < self._copy_success_until,
+            "refuel_at": self.store.state.get("refuel_at"),
             "remaining": max(0, len(route["jumps"]) - index) if route else None,
         }
 
     async def update_settings(self, patch: dict) -> dict:
         if not isinstance(patch, dict): return {"ok": False, "error": "Invalid settings."}
+        if "manual_origin" in patch and patch["manual_origin"] != "" and not valid_name(patch["manual_origin"]):
+            return {"ok": False, "error": "Invalid origin system."}
         self.store.settings.update({k: v for k, v in patch.items() if k in DEFAULTS})
         self.store._validate()
         if not self.store.settings["auto_copy"] and "auto_copy" in patch:
-            self.clipboard_request = None
+            self._auto_generation += 1
+            if self.clipboard_request and self.clipboard_request["automatic"]:
+                self.clipboard_request = None
+                self.clipboard_message = ""
         self.store.save()
         if "journal_path" in patch:
             await self._discover()
@@ -303,11 +367,11 @@ class Navigator:
             route["jumps"] = jumps
             if not jumps: raise SpanshError("Spansh returned no destination waypoints.")
             self.store.state.update({"route": route, "job": None, "waypoint_index": 0})
-            self.clipboard_request = None
-            self.clipboard_message = ""
+            self._reset_copy()
+            self.store.state.pop("refuel_at", None)
             self.route_status, self.route_stale, self.deviation = "completed", False, False
             if self.store.settings.get("auto_copy"):
-                await self._copy(jumps[0].get("name", ""), frontend_fallback=True)
+                await self._copy(jumps[0].get("name", ""), automatic=True)
             return {"ok": True, "state": self.get_state()}
         except asyncio.CancelledError:
             self.route_status = "cancelled"
@@ -346,43 +410,77 @@ class Navigator:
         self.store.save()
         return self.get_state()
 
-    async def _copy(self, name: str, frontend_fallback: bool = False) -> tuple[bool, str]:
+    async def _copy(self, name: str, *, automatic: bool) -> tuple[bool, str]:
+        route = self.store.state.get("route")
+        index = self.store.state["waypoint_index"]
+        generation = self._waypoint_generation
+        auto_generation = self._auto_generation
+
+        def current() -> bool:
+            return (route is not None and self.store.state.get("route") is route
+                    and generation == self._waypoint_generation
+                    and self.store.state["waypoint_index"] == index
+                    and 0 <= index < len(route["jumps"]) and route["jumps"][index]["name"] == name
+                    and (not automatic or (self.store.settings["auto_copy"]
+                                           and auto_generation == self._auto_generation)))
+
         async with self._copy_lock:
-            current = self.get_state().get("next_jump")
-            if not current or current.get("name") != name:
-                return False, "Waypoint changed before copying."
-            self.clipboard_request_id += 1
+            if not current():
+                return False, "Copy cancelled."
             self.clipboard_request = None
+            self.clipboard_message = ""
+            self._copy_success_until = 0.0
+            if not valid_name(name):
+                self.clipboard_message = "Invalid system name."
+                return False, self.clipboard_message
+            self.clipboard_request_id += 1
             ok, message = await self.clipboard.copy(name)
-            current = self.get_state().get("next_jump")
-            if current and current.get("name") == name:
-                self.clipboard_message = message
-                if not ok and frontend_fallback:
-                    self.clipboard_request = {"id": self.clipboard_request_id, "text": name}
+            if not current():
+                return False, "Copy cancelled."
+            self.clipboard_message = message
+            if ok:
+                self._copy_success_until = time.monotonic() + 3
+            else:
+                self._fallback_until = time.monotonic() + 8
+                self.clipboard_request = {"id": self.clipboard_request_id, "text": name.strip(),
+                                          "automatic": automatic}
             return ok, message
+
+    def claim_clipboard(self, request_id: int) -> str | None:
+        # The panel may have been closed, the route replaced or auto-copy
+        # disabled since the last poll. Never reuse an old clipboard request.
+        request = self.clipboard_request
+        if (not request or request["id"] != request_id or request.get("claimed")
+                or time.monotonic() >= self._fallback_until
+                or (request["automatic"] and not self.store.settings["auto_copy"])
+                or not valid_name(request["text"])):
+            return None
+        request["claimed"] = True
+        return request["text"]
 
     def report_clipboard_result(self, request_id: int, ok: bool, message: str = "") -> dict:
         if not self.clipboard_request or request_id != self.clipboard_request["id"]:
             return self.get_state()
         self.clipboard_request = None
-        self.clipboard_message = message or ("Copied waypoint." if ok else "Clipboard is unavailable in this Decky session.")
+        self._copy_success_until = time.monotonic() + 3 if ok else 0.0
+        self.clipboard_message = "Copied waypoint." if ok else "Clipboard unavailable. Try again."
         return self.get_state()
 
     async def copy_waypoint(self) -> dict:
         route = self.store.state.get("route")
         index = int(self.store.state.get("waypoint_index", 0))
         if not route or index >= len(route["jumps"]): return {"ok": False, "error": "The route is complete."}
-        ok, message = await self._copy(route["jumps"][index].get("name", ""), frontend_fallback=True)
+        ok, message = await self._copy(route["jumps"][index].get("name", ""), automatic=False)
         return {"ok": ok, "message": message, "request": self.clipboard_request}
 
     async def end_route(self) -> dict:
         await self.cancel_route()
-        async with self._copy_lock:
-            self.store.state.update({"route": None, "job": None, "waypoint_index": 0})
-            self.clipboard_request = None
-            self.clipboard_message, self.error, self.route_status = "", "", "idle"
-            self.route_stale = self.deviation = False
-            self.store.save()
+        self._reset_copy()
+        self.store.state.update({"route": None, "job": None, "waypoint_index": 0})
+        self.store.state.pop("refuel_at", None)
+        self.error, self.route_status = "", "idle"
+        self.route_stale = self.deviation = False
+        self.store.save()
         return self.get_state()
 
     async def move_waypoint(self, delta: int) -> dict:
@@ -400,11 +498,10 @@ class Navigator:
         return self.get_state()
 
     async def _waypoint_changed(self) -> None:
-        self.clipboard_message = ""
-        self.clipboard_request = None
+        self._reset_copy()
         self.deviation = False
         self.store.save()
         route = self.store.state.get("route")
         index = int(self.store.state.get("waypoint_index", 0))
         if route and index < len(route["jumps"]) and self.store.settings.get("auto_copy"):
-            await self._copy(route["jumps"][index].get("name", ""), frontend_fallback=True)
+            await self._copy(route["jumps"][index].get("name", ""), automatic=True)

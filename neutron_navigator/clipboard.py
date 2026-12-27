@@ -3,9 +3,10 @@ from __future__ import annotations
 import asyncio
 import os
 import pwd
-import unicodedata
 import shutil
 from pathlib import Path
+
+from .waypoints import valid_name
 
 
 class ClipboardService:
@@ -57,8 +58,7 @@ class ClipboardService:
         return command
 
     async def copy(self, text: str) -> tuple[bool, str]:
-        if (not isinstance(text, str) or not 1 <= len(text.strip()) <= 128
-                or any(unicodedata.category(char).startswith("C") for char in text)):
+        if not valid_name(text):
             return False, "System name contains unsupported characters."
         value = text.strip()
         env = self._desktop_environment(os.environ.copy())

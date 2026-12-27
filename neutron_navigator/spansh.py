@@ -12,6 +12,7 @@ import random
 from typing import Any, Callable
 
 from .settings import ALGORITHMS
+from .waypoints import normalize_jumps, valid_name
 
 API = "https://spansh.co.uk/api"
 
@@ -44,8 +45,7 @@ class SpanshClient:
         names = result.get("values") if isinstance(result, dict) else None
         if not isinstance(names, list):
             return []
-        return list(dict.fromkeys(n for n in names if isinstance(n, str)
-                                  and 0 < len(n) <= 128 and n.isprintable()))[:5]
+        return list(dict.fromkeys(n.strip() for n in names if valid_name(n)))[:5]
 
     @staticmethod
     def waypoint_list(jumps: list[dict], origin: str) -> list[dict]:
@@ -144,7 +144,7 @@ class SpanshClient:
     @staticmethod
     def form_data(origin: str, destination: str, ship: dict[str, Any], neutron: bool,
                   algorithm: str = "beam", fuel_reserve: float = 0) -> bytes:
-        if not origin.strip() or not destination.strip():
+        if not valid_name(origin) or not valid_name(destination):
             raise SpanshError("Enter an origin and destination.")
         required = ("base_mass", "tank_size", "internal_tank_size", "fuel_power", "fuel_multiplier", "max_fuel_per_jump", "optimal_mass")
         missing = [key for key in required if ship.get(key) is None]
@@ -191,8 +191,7 @@ class SpanshClient:
                     jumps = route.get("jumps") if isinstance(route, dict) else None
                     if not isinstance(jumps, list) or not jumps:
                         raise SpanshError("Spansh completed the job without a route.")
-                    if any(not isinstance(j, dict) or not isinstance(j.get("name"), str)
-                           or not j["name"].strip() for j in jumps):
+                    if not normalize_jumps(jumps):
                         raise SpanshError("Spansh returned an invalid waypoint.")
                     return {"job": job, "jumps": jumps, "source": origin, "destination": destination, "ship_signature": ship["signature"], "created_at": time.time()}
                 if api_status in ("error", "failed") or state in ("failed", "error"):

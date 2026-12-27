@@ -5,6 +5,8 @@ import os
 import tempfile
 from typing import Any
 
+from .waypoints import normalize_jumps, valid_name
+
 ALGORITHMS = ("beam", "fuel", "fuel_jumps", "guided", "optimistic", "pessimistic")
 
 DEFAULTS: dict[str, Any] = {
@@ -50,11 +52,15 @@ class StateStore:
         for key in ("journal_path", "manual_origin"):
             self.settings[key] = str(self.settings.get(key, ""))[:1024]
         route = self.state.get("route")
-        if (not isinstance(route, dict) or not isinstance(route.get("jumps"), list)
-                or any(not isinstance(j, dict) or not isinstance(j.get("name"), str) for j in route.get("jumps", []))):
+        if not isinstance(route, dict) or not normalize_jumps(route.get("jumps")):
+            self.state.pop("refuel_at", None)
             self.state["route"] = None
             self.state["waypoint_index"] = 0
         else:
+            if not valid_name(route.get("destination")):
+                route["destination"] = route["jumps"][-1]["name"]
+            if not valid_name(self.state.get("refuel_at")):
+                self.state.pop("refuel_at", None)
             # Old saved routes omitted the source; the first leg's boost is unknown.
             for index, jump in enumerate(route["jumps"]):
                 previous = route["jumps"][index - 1] if index else None
